@@ -1,5 +1,10 @@
 import type { Locator, Page } from "@playwright/test"
 import { test, expect } from "./fixtures"
+import {
+  assignmentItem,
+  closeTaskDetail,
+  openTaskFromTable,
+} from "./helpers/task-list"
 
 const PROJECT_ID = "10000000-0000-4000-8000-000000000001"
 const PROJECT_URL = `/app/proyectos/${PROJECT_ID}`
@@ -76,9 +81,11 @@ async function createRepeatingTask(page: Page, name: string): Promise<void> {
   await page.reload()
 }
 
-/** Closes the single open occurrence, spawning the next one. */
-async function closeOpenOccurrence(page: Page, row: Locator): Promise<void> {
-  const open = row.locator("xpath=following-sibling::tr[1]")
+/** Closes the single open occurrence in the detail panel, spawning the next one. */
+async function closeOpenOccurrence(page: Page, detail: Locator): Promise<void> {
+  const open = assignmentItem(detail, "user1@test.local").filter({
+    has: page.getByRole("combobox"),
+  })
   await open.evaluate((el) => el.scrollIntoView({ block: "center" }))
   await open.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
@@ -87,11 +94,9 @@ async function closeOpenOccurrence(page: Page, row: Locator): Promise<void> {
   })
 }
 
-/** Assignee sub-rows of an expanded repeating task (flat sibling <tr>s). */
-function repeatingPersonRows(row: Locator): Locator {
-  return row
-    .locator("xpath=following-sibling::tr")
-    .filter({ hasText: "user1@test.local" })
+/** Assignee occurrences of a repeating task inside the detail panel. */
+function repeatingPersonRows(detail: Locator): Locator {
+  return assignmentItem(detail, "user1@test.local")
 }
 
 /** The one open occurrence: the only person row with a status combobox. */
@@ -112,11 +117,10 @@ test("task rows in expenses are read-only and count only closed assignments", as
   await page.goto(PROJECT_URL)
   await createOneOffTask(page, taskName, "100")
 
-  // Close the single assignment on the tasks tab so its cost counts.
-  const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await expect(taskRow).toBeVisible()
-  await taskRow.getByRole("button", { name: "Detalles de asignados" }).click()
-  await closeOpenOccurrence(page, taskRow)
+  // Close the single assignment through the task's route-driven panel so
+  // its cost counts.
+  const detail = await openTaskFromTable(page, taskName)
+  await closeOpenOccurrence(page, detail)
 
   await page.goto(GASTOS_URL)
 
@@ -194,9 +198,8 @@ test("zero-cost tasks still appear in expenses", async ({
   await createOneOffTask(page, taskName)
 
   // Close the zero-cost assignment so the task has a closed row to report.
-  const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await taskRow.getByRole("button", { name: "Detalles de asignados" }).click()
-  await closeOpenOccurrence(page, taskRow)
+  const detail = await openTaskFromTable(page, taskName)
+  await closeOpenOccurrence(page, detail)
 
   await page.goto(GASTOS_URL)
   const expenseRow = page.getByRole("row", { name: new RegExp(taskName) })
@@ -237,27 +240,25 @@ test("a repeating task's closed history is paginated in expenses", async ({
 
   const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(taskRow).toBeVisible()
-  // Caret, title and recurring badge share one line; the badge is fixed-size.
+  // The task title and the recurring badge share one line; the badge is
+  // fixed-size. The table is an index now — no caret.
   await expect(taskRow.getByLabel("Recurrente")).toBeVisible()
   const badgeBox = await taskRow.getByLabel("Recurrente").boundingBox()
-  const caretBox = await taskRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .boundingBox()
   const titleBox = await taskRow
     .getByText(taskName, { exact: true })
     .boundingBox()
-  const centers = [badgeBox, caretBox, titleBox].map(
+  const centers = [badgeBox, titleBox].map(
     (box) => (box?.y ?? 0) + (box?.height ?? 0) / 2
   )
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(14)
 
-  // Close 11 occurrences on the tasks tab. Every close spawns the next
-  // day's successor and is absorbed into the still-mounted history panel,
-  // so the person rows grow by exactly one each time. Pinning the count
-  // (not just a toast) is what makes all 11 server closes certain — the
-  // proven pagination fixture in task-filter.spec.ts closes 11 too.
-  await taskRow.getByRole("button", { name: "Detalles de asignados" }).click()
-  const person = repeatingPersonRows(taskRow)
+  // Close 11 occurrences through the task's route-driven panel. Every close
+  // spawns the next day's successor and is absorbed into the still-mounted
+  // history section, so the person rows grow by exactly one each time.
+  // Pinning the count (not just a toast) is what makes all 11 server closes
+  // certain — the proven pagination fixture in task-filter.spec.ts closes 11 too.
+  const detail = await openTaskFromTable(page, taskName)
+  const person = repeatingPersonRows(detail)
   await expect(person).toHaveCount(1)
   const open = openOccurrence(page, person)
   for (let i = 0; i < 11; i++) {
@@ -268,6 +269,9 @@ test("a repeating task's closed history is paginated in expenses", async ({
     await expect(open).toHaveCount(1)
   }
   // Task-level terminal total (a server-side count) confirms 11 closes.
+  // Close the panel to read the index: the modal sheet takes the table out
+  // of the accessibility tree.
+  await closeTaskDetail(page, detail)
   await expect(taskRow).toContainText("11 cerradas")
 
   await page.goto(GASTOS_URL)

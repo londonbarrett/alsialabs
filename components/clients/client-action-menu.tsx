@@ -29,7 +29,7 @@ export function ClientActionMenu({
             key: "invite",
             label: tc("invite"),
             icon: UserPlus,
-            onSelect: onInvite,
+            onClick: onInvite,
           },
         ]
       : []

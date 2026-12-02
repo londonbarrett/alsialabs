@@ -1,33 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import type { TaskAssignmentDTO } from "@/actions/tasks/schemas"
-import { assignmentCounts } from "./filter"
+import { isOpenAssignment } from "./filter"
 
-const assignment = (status: string): TaskAssignmentDTO => ({
-  id: `assignment-${status}`,
-  taskId: "task-1",
-  userId: "user-1",
-  userName: null,
-  userEmail: null,
-  userImage: null,
-  status: status as TaskAssignmentDTO["status"],
-  comment: null,
-  cost: "0",
-  startDate: null,
-  endDate: null,
-  timeZone: "America/Bogota",
-  startTime: null,
-})
-
-describe("assignmentCounts", () => {
-  it("counts blocked and in_review inside open", () => {
-    expect(
-      assignmentCounts([
-        assignment("todo"),
-        assignment("blocked"),
-        assignment("in_review"),
-        assignment("done"),
-      ])
-    ).toEqual({ open: 3, blocked: 1, review: 1 })
+describe("isOpenAssignment", () => {
+  it("treats only terminal statuses as closed", () => {
+    expect(isOpenAssignment({ status: "todo" })).toBe(true)
+    expect(isOpenAssignment({ status: "blocked" })).toBe(true)
+    expect(isOpenAssignment({ status: "in_review" })).toBe(true)
+    expect(isOpenAssignment({ status: "done" })).toBe(false)
+    expect(isOpenAssignment({ status: "cancelled" })).toBe(false)
   })
 })

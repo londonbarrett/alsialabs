@@ -25,7 +25,6 @@ const taskStatusColors: Record<string, string> = {
 }
 
 interface TaskStatusSelectProps {
-  id?: string
   status: TaskStatus
   allowedStatuses: readonly TaskStatus[]
   onStatusChange: (status: TaskStatus) => void
@@ -33,7 +32,6 @@ interface TaskStatusSelectProps {
 }
 
 export function TaskStatusSelect({
-  id,
   status,
   allowedStatuses,
   onStatusChange,
@@ -53,10 +51,7 @@ export function TaskStatusSelect({
         label: t(`projects.tasks.status.${s}`),
       }))}
     >
-      <SelectTrigger
-        id={id}
-        className={fullWidth ? "w-full" : "h-7 w-35"}
-      >
+      <SelectTrigger className={fullWidth ? "w-full" : "h-7 w-35"}>
         <SelectValue>
           <Badge className={taskStatusColors[status]}>
             {t(`projects.tasks.status.${status}`)}

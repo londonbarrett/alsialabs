@@ -304,7 +304,7 @@ export function ExpensesTable({
                                   label: t("myInvoices.unbindToProject"),
                                   icon: Unlink,
                                   destructive: true,
-                                  onSelect: () => setUnbindTarget(row.invoice),
+                                  onClick: () => setUnbindTarget(row.invoice),
                                 },
                               ]}
                             />

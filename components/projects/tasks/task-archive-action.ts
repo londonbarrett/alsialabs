@@ -33,7 +33,7 @@ export function createTaskArchiveAction({
       key: "archive",
       label: labels.unarchive,
       icon: ArchiveRestore,
-      onSelect: onUnarchive,
+      onClick: onUnarchive,
     }
   }
 
@@ -41,7 +41,7 @@ export function createTaskArchiveAction({
     key: "archive",
     label: labels.archive,
     icon: Archive,
-    onSelect: () => {
+    onClick: () => {
       // Nothing open means there is no disposition to choose: archive now
       // rather than asking which status to close.
       if (task.assignments.some(isOpenAssignment)) onArchiveRequest()

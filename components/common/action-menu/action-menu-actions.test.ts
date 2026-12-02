@@ -21,13 +21,13 @@ describe("buildActionMenuActions", () => {
     })
 
     expect(actions).toEqual([
-      { key: "view", label: "View", icon: Eye, onSelect: onView },
-      { key: "edit", label: "Edit", icon: Pencil, onSelect: onEdit },
+      { key: "view", label: "View", icon: Eye, onClick: onView },
+      { key: "edit", label: "Edit", icon: Pencil, onClick: onEdit },
       {
         key: "delete",
         label: "Delete",
         icon: Trash2,
-        onSelect: onRequestDelete,
+        onClick: onRequestDelete,
         destructive: true,
       },
     ])
@@ -53,7 +53,7 @@ describe("buildActionMenuActions", () => {
       canDelete: true,
     })
 
-    actions.find((action) => action.key === "delete")?.onSelect()
+    actions.find((action) => action.key === "delete")?.onClick?.()
 
     expect(onRequestDelete).toHaveBeenCalledOnce()
   })
@@ -63,7 +63,7 @@ describe("buildActionMenuActions", () => {
       key: "archive",
       label: "Archive",
       icon: Archive,
-      onSelect: vi.fn(),
+      onClick: vi.fn(),
     }
 
     const actions = buildActionMenuActions({

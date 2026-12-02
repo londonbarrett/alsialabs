@@ -32,7 +32,7 @@ export async function assertAssignees(
 }
 
 /** A comment is only reachable through the project that owns its task. */
-export async function assertTaskInProject(
+async function assertTaskInProject(
   taskId: string,
   projectId: string
 ) {

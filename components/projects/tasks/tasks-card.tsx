@@ -2,8 +2,6 @@
 
 import type {
   TaskAssignmentDTO,
-  TaskPriorityDTO,
-  TaskStatus,
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
 import { useHasPermission } from "@/components/common/permissions-provider"
@@ -14,26 +12,35 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { selectTasks, type TasksVisibilityFilter } from "@/lib/tasks/list"
+import {
+  selectTasks,
+  type TasksVisibilityFilter,
+} from "@/lib/tasks/list"
+import type { TaskCardActions } from "@/lib/types"
 import { isTerminalStatus } from "@/lib/util/project-roles"
+import { resolveOptimisticWindow } from "@/lib/util/tasks"
 import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
 import { useProjectTasksActions } from "@/stores/project-tasks/use-project-tasks-actions"
 import { useProjectTasksState } from "@/stores/project-tasks/use-project-tasks-state"
 import { ListTodo, Plus } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { Activity, useState } from "react"
-import { resolveOptimisticWindow } from "@/lib/util/tasks"
+import { useState } from "react"
 import { ProjectTaskCommentsPanel } from "./project-task-comments-panel"
 import { TaskDialog, type TaskFormValues } from "./task-dialog"
+import { TasksCardDesktop } from "./tasks-card-desktop"
+import { TasksCardMobile } from "./tasks-card-mobile"
 import { TasksFilter } from "./tasks-filter"
-import { TasksTable } from "./tasks-table"
-
-const VIEWS = ["open", "archived"] as const satisfies readonly TasksVisibilityFilter[]
 
 export function TasksCard() {
   const t = useTranslations()
-  const { projectId, project, members, currentUserId, isOwner, isAdmin } =
-    useProjectContextState()
+  const {
+    projectId,
+    project,
+    members,
+    currentUserId,
+    isOwner,
+    isAdmin,
+  } = useProjectContextState()
   const canEditProject = useHasPermission("projects:edit")
   const canEdit = (isOwner || isAdmin) && canEditProject
   const { tasks } = useProjectTasksState()
@@ -43,7 +50,6 @@ export function TasksCard() {
     deleteTask,
     archiveTask,
     unarchiveTask,
-    updateAssignmentStatus,
     updateTaskPriority,
   } = useProjectTasksActions()
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -55,6 +61,7 @@ export function TasksCard() {
   >()
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
   const [filter, setFilter] = useState<TasksVisibilityFilter>("open")
+  const visibleTasks = selectTasks(tasks, filter)
 
   const openNew = () => {
     setEditingTask(undefined)
@@ -71,15 +78,10 @@ export function TasksCard() {
     if (!open) setEditingTask(undefined)
   }
 
-  // Shared by both mounted views so the two TasksTable instances behave
-  // identically — only the tasks they render differ.
-  const tableProps = {
-    onStatusChange: (
-      taskId: string,
-      assignmentId: string,
-      status: TaskStatus
-    ) => updateAssignmentStatus(projectId, taskId, assignmentId, status),
-    onPriorityChange: (taskId: string, priority: TaskPriorityDTO) =>
+  // Shared by both presentations so they behave identically — only the
+  // tasks they render and how they render them differ.
+  const actions: TaskCardActions = {
+    onPriorityChange: (taskId: string, priority) =>
       updateTaskPriority(projectId, taskId, priority),
     onDelete: (taskId: string) => deleteTask(projectId, taskId),
     onEdit: openEdit,
@@ -141,7 +143,7 @@ export function TasksCard() {
       projectId,
       name: data.name,
       description: data.description || null,
-      priority: data.priority as TaskPriorityDTO,
+      priority: data.priority as TaskWithAssignmentsDTO["priority"],
       cost: data.cost || "0",
       // The total is a server aggregate over closed assignments only: an
       // optimistic row must never derive it from its own (open) rows.
@@ -167,9 +169,8 @@ export function TasksCard() {
       // Momentary approximation while the optimistic row is on screen:
       // the server's true total (rows behind Load More included)
       // replaces it on the create/update commit.
-      closedCount: assignments.filter((a) =>
-        isTerminalStatus(a.status)
-      ).length,
+      closedCount: assignments.filter((a) => isTerminalStatus(a.status))
+        .length,
       // Carry the last server verdict until the commit refetch recomputes it.
       overdue: editing?.overdue ?? false,
     }
@@ -197,43 +198,53 @@ export function TasksCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center justify-between">
-          <span className="flex items-center gap-2">
+    <Card className="flex-1 rounded-none bg-transparent py-0 shadow-none ring-0 md:rounded-xl md:bg-card md:py-(--card-spacing) md:shadow-xs md:ring-1 md:ring-foreground/10">
+      <CardHeader className="px-0 md:px-(--card-spacing)">
+        <CardTitle className="flex flex-wrap items-center gap-2 md:justify-between">
+          <span className="hidden items-center gap-2 md:flex">
             <ListTodo className="h-4 w-4" />
             {t("common.tasks")}
           </span>
-          <TasksFilter value={filter} onChange={setFilter} />
+          <div className="flex w-full justify-center md:w-auto md:justify-start">
+            <TasksFilter value={filter} onChange={setFilter} />
+          </div>
           {canEdit && (
-            <Button onClick={openNew} size="sm">
-              <Plus />
+            <Button
+              onClick={openNew}
+              size="sm"
+              className="hidden md:inline-flex"
+            >
+              <Plus data-icon="inline-start" />
               {t("projects.tasks.addTask")}
             </Button>
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        {VIEWS.map((view) => {
-          const viewTasks = selectTasks(tasks, view)
-          return (
-            <Activity
-              key={view}
-              name={`tasks-${view}`}
-              mode={filter === view ? "visible" : "hidden"}
-            >
-              {viewTasks.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  {view === "archived"
-                    ? t("projects.tasks.noArchived")
-                    : t("projects.tasks.noTasks")}
-                </p>
-              ) : (
-                <TasksTable tasks={viewTasks} {...tableProps} />
-              )}
-            </Activity>
-          )
-        })}
+      <CardContent className="flex flex-1 flex-col px-0 md:px-(--card-spacing)">
+        {/*
+         * One shared empty state: a per-presentation copy would put the
+         * text in the DOM twice (the hidden copy included) and break
+         * text-based locators.
+         */}
+        {visibleTasks.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            {filter === "archived"
+              ? t("projects.tasks.noArchived")
+              : t("projects.tasks.noTasks")}
+          </p>
+        )}
+        <TasksCardDesktop
+          tasks={tasks}
+          filter={filter}
+          hasVisibleTasks={visibleTasks.length > 0}
+          actions={actions}
+        />
+        <TasksCardMobile
+          tasks={visibleTasks}
+          canEdit={canEdit}
+          onAdd={openNew}
+          actions={actions}
+        />
       </CardContent>
 
       <TaskDialog

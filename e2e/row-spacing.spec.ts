@@ -1,4 +1,9 @@
 import { test, expect } from "./fixtures"
+import {
+  assignmentItem,
+  closeTaskDetail,
+  openTaskFromTable,
+} from "./helpers/task-list"
 
 const project = "/app/proyectos/10000000-0000-4000-8000-000000000001"
 
@@ -24,12 +29,14 @@ test("compare task row heights across tabs", async ({ page, signInAs }) => {
   await expect(page.getByText("Tarea creada")).toBeVisible({ timeout: 20_000 })
   await page.reload()
 
-  const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await taskRow.getByRole("button", { name: "Detalles de asignados" }).click()
-  const openRow = taskRow.locator("xpath=following-sibling::tr[1]")
-  await openRow.getByRole("combobox").click()
+  // Finalize the assignment through the task's route-driven panel, then
+  // close it so the index row can be measured.
+  const detail = await openTaskFromTable(page, taskName)
+  const assignment = assignmentItem(detail, "user1@test.local")
+  await assignment.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible()
+  await closeTaskDetail(page, detail)
   await page.reload()
 
   const finalizedTaskRow = page.getByRole("row", { name: new RegExp(taskName) })

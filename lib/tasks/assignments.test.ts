@@ -242,14 +242,17 @@ describe("firstAssignmentWindow", () => {
   })
 
   it("gives the same date as the spawn path for the same task", () => {
+    const futureBase = Temporal.Now.zonedDateTimeISO(zone)
+    const startKey = futureBase.add({ days: 3 }).toPlainDate().toString()
+    const endKey = futureBase.add({ days: 5 }).toPlainDate().toString()
     const task = {
       ...repeating,
       recurrence: "daily" as const,
       daysOfWeek: [] as string[],
       startTime: null,
       endTime: null,
-      startDate: at("2026-11-25", null),
-      endDate: at("2026-11-27", null),
+      startDate: at(startKey, null),
+      endDate: at(endKey, null),
     }
     const { anchor, inclusive } = firstOccurrenceAnchor(task, zone)
 

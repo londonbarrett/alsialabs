@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures"
+import { assignmentItem, openTaskFromTable } from "./helpers/task-list"
 
 const PROJECT_URL = "/app/proyectos/10000000-0000-4000-8000-000000000001"
 
@@ -38,12 +39,8 @@ test("an owner stages cost and comment, sees both indicators, and both persist",
   })
   await page.reload()
 
-  const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await expect(taskRow).toBeVisible()
-  await taskRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const detailRow = taskRow.locator("xpath=following-sibling::tr[1]")
+  const detail = await openTaskFromTable(page, taskName)
+  const detailRow = assignmentItem(detail, "user1@test.local")
   const costInput = detailRow.getByRole("textbox", { name: "Costo" })
   await expect(costInput).toHaveValue("$100")
 
@@ -59,28 +56,27 @@ test("an owner stages cost and comment, sees both indicators, and both persist",
   await saveButton.click()
   // The button shows its spinner while saving, and the global loading bar is
   // active too. The bar is always mounted (opacity 0 when idle), so aria-busy
-  // is the signal that it is running.
+  // is the signal that it is running. The modal detail hides everything
+  // outside the sheet from the accessibility tree, so the bar must be found
+  // through its data slot instead of its role.
+  const loadingBar = page.locator('[data-slot="loading-bar"]')
+  await expect(loadingBar).toHaveAttribute("aria-busy", "true")
   await expect(saveButton.getByRole("status")).toBeVisible()
-  await expect(page.getByRole("progressbar")).toHaveAttribute(
-    "aria-busy",
-    "true"
-  )
   await expect(saveButton).toBeDisabled()
   await expect(page.getByText("Comentario actualizado")).toBeVisible({
     timeout: 20_000,
   })
 
   // A fresh server seed must report the persisted values, not the optimistic
-  // ones: reloading and re-expanding reads the assignment straight from the DB.
+  // ones: the route survives the reload, so the detail reopens on its own
+  // and reads the assignment straight from the DB.
   await page.reload()
-  const reloadedRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await expect(reloadedRow).toBeVisible()
-  await reloadedRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const reloadedDetailRow = reloadedRow.locator(
-    "xpath=following-sibling::tr[1]"
-  )
+  const reloadedDetail = page.getByRole("dialog", {
+    name: taskName,
+    exact: true,
+  })
+  await expect(reloadedDetail).toBeVisible()
+  const reloadedDetailRow = assignmentItem(reloadedDetail, "user1@test.local")
   await expect(
     reloadedDetailRow.getByRole("textbox", { name: "Costo" })
   ).toHaveValue("$150")
@@ -120,12 +116,8 @@ test("a collaborator reads the note inline in My Tasks and cannot edit it", asyn
   })
   await page.reload()
 
-  const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await expect(taskRow).toBeVisible()
-  await taskRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const detailRow = taskRow.locator("xpath=following-sibling::tr[1]")
+  const detail = await openTaskFromTable(page, taskName)
+  const detailRow = assignmentItem(detail, "user2@test.local")
   await detailRow
     .getByRole("textbox", { name: "Comentarios" })
     .fill("Delivered early")

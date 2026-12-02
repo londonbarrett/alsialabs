@@ -1,4 +1,9 @@
 import { test, expect } from "./fixtures"
+import {
+  assignmentItem,
+  closeTaskDetail,
+  openTaskFromTable,
+} from "./helpers/task-list"
 
 // Serial: test 3 deletes user3's project membership (restored only by the
 // next run's seed), so it must always run after tests 1-2 — never beside
@@ -50,32 +55,25 @@ test("a task with several assignees shows counts, stack, and per-person rows", a
   await dialog.getByRole("button", { name: "Crear Tarea" }).click()
   await expect(dialog).toBeHidden()
   // The server commit swaps the optimistic temp task id for the real
-  // one, re-keying the row and resetting the expansion below — wait
-  // for the commit (the toast lands after the swap) before expanding.
+  // one — wait for it (the toast lands after the swap) before opening the
+  // task route, which must name the server row.
   await expect(page.getByText("Tarea creada")).toBeVisible()
 
   const row = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(row).toContainText("2 abiertas")
-  // The collapsed row carries no per-assignment controls — its only
-  // combobox is the priority select; status selects live in sub-rows.
+  // The index row carries no per-assignment controls — its only combobox is
+  // the priority select; status selects live in the route-driven panel.
   await expect(row.getByRole("combobox")).toHaveCount(1)
 
-  await row
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-
-  // The table renders assignee sub-rows as sibling <tr>s, not descendants,
-  // so scope them to the rows right under this task's row (one per
-  // assignee) instead of page-level lookups.
-  const subRows = row.locator("xpath=following-sibling::tr[position() <= 2]")
-  const collaboratorRow = subRows.filter({ hasText: "E2E Collaborator" })
+  const detail = await openTaskFromTable(page, taskName)
+  const collaboratorRow = assignmentItem(detail, "user2@test.local")
   await expect(collaboratorRow).toBeVisible()
   await expect(collaboratorRow.getByRole("combobox")).toHaveCount(1)
   await expect(
     collaboratorRow.getByText("user2@test.local")
   ).toBeVisible()
 
-  const user1Row = subRows.filter({ hasText: "user1@test.local" })
+  const user1Row = assignmentItem(detail, "user1@test.local")
   await expect(user1Row).toBeVisible()
   await expect(user1Row.getByRole("combobox")).toHaveCount(1)
 
@@ -86,26 +84,31 @@ test("a task with several assignees shows counts, stack, and per-person rows", a
   await collaboratorRow.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible()
-  await expect(row).toContainText("1 abierta")
-  await expect(subRows.filter({ hasText: "E2E Collaborator" })).toHaveCount(
-    1
-  )
   await expect(collaboratorRow).toContainText("Completado")
   await expect(collaboratorRow.getByRole("combobox")).toHaveCount(0)
   await expect(user1Row).toBeVisible()
   await expect(user1Row.getByRole("combobox")).toHaveCount(1)
   await expect(
-    page.getByRole("button", { name: "Cargar más" })
+    detail.getByRole("button", { name: "Cargar más" })
   ).toHaveCount(0)
+  // The index count drops to one open. Read it with CSS: the index is inert
+  // behind the modal panel, so role locators cannot see it.
+  await expect(
+    page
+      .locator("tr")
+      .filter({ hasText: taskName })
+      .filter({ visible: true })
+  ).toContainText("1 abierta")
 
   // Last assignment terminal: status no longer drives list membership,
   // so the task stays under Open until it is archived — with nothing
   // left to edit.
   await user1Row.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
-  await expect(row).toContainText("2 cerradas")
   await expect(user1Row).toContainText("Completado")
   await expect(user1Row.getByRole("combobox")).toHaveCount(0)
+  await closeTaskDetail(page, detail)
+  await expect(row).toContainText("2 cerradas")
   await expect(
     page.getByRole("row", { name: new RegExp(taskName) })
   ).toHaveCount(1)

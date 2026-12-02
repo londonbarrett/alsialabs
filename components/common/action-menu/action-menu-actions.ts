@@ -33,7 +33,7 @@ export function buildActionMenuActions({
       key: "view",
       label: labels.view,
       icon: Eye,
-      onSelect: onView,
+      onClick: onView,
     })
   }
   if (onEdit && canEdit) {
@@ -41,7 +41,7 @@ export function buildActionMenuActions({
       key: "edit",
       label: labels.edit,
       icon: Pencil,
-      onSelect: onEdit,
+      onClick: onEdit,
     })
   }
 
@@ -52,7 +52,7 @@ export function buildActionMenuActions({
       key: "delete",
       label: labels.delete,
       icon: Trash2,
-      onSelect: onRequestDelete,
+      onClick: onRequestDelete,
       destructive: true,
     })
   }
