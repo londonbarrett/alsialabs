@@ -43,7 +43,7 @@ export interface UseAssignmentDetailsFormParams {
   terminal: boolean
 }
 
-export interface UseAssignmentDetailsFormResult {
+interface UseAssignmentDetailsFormResult {
   values: AssignmentDetailsValues
   setField(name: "cost" | "comment", value: string): void
   isDirty: boolean

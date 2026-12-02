@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { MenuAction } from "@/lib/types"
 import { MoreHorizontal } from "lucide-react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 
@@ -89,9 +90,9 @@ export function ActionMenu({
               return (
                 <DropdownMenuItem
                   key={action.key}
-                  onClick={action.onSelect}
+                  onClick={action.href ? undefined : action.onClick}
                   variant={action.destructive ? "destructive" : "default"}
-                  disabled={action.disabled}
+                  render={action.href ? <Link href={action.href} /> : undefined}
                 >
                   <Icon aria-hidden="true" />
                   {action.label}

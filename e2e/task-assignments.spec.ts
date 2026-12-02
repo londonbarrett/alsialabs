@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 import { test, expect } from "./fixtures"
+import { assignmentItem, openTaskFromTable } from "./helpers/task-list"
 
 const PROJECT_ID = "10000000-0000-4000-8000-000000000001"
 const PROJECT_URL = `/app/proyectos/${PROJECT_ID}`
@@ -14,7 +15,7 @@ const ZONED_TASK_NAME = "E2E zoned deadline"
 
 /** The due cell shows the project-zone calendar day without a time or zone label. */
 async function assertZonedDueDate(row: Locator, day: string): Promise<void> {
-  const dueCell = row.locator("td").nth(2)
+  const dueCell = row.locator("td").nth(3)
   await expect(dueCell).toContainText(day)
   await expect(dueCell).not.toContainText(":")
   await expect(dueCell).not.toContainText("Zona horaria:")
@@ -151,18 +152,13 @@ test("a collaborator's assignment moves from active to past, read-only", async (
   await page.getByRole("option", { name: "En progreso" }).click()
   await expect(row.getByRole("combobox")).toContainText("En progreso")
 
-  // The owner expands the assignee details — the collapsed row only
+  // The owner opens the task's route-driven detail — the index row only
   // shows avatars and counts — and completes the assignment from the
-  // per-person sub-row, which shows the name with the email underneath.
+  // per-person occurrence, which shows the name with the email underneath.
   await signInAs("admin")
   await page.goto(PROJECT_URL)
-  const ownerRow = page.getByRole("row", { name: new RegExp(TASK_NAME) })
-  await ownerRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const assigneeRow = page.getByRole("row", {
-    name: /E2E Collaborator/,
-  })
+  const detail = await openTaskFromTable(page, TASK_NAME)
+  const assigneeRow = assignmentItem(detail, "user2@test.local")
   await expect(assigneeRow.getByText("E2E Collaborator")).toBeVisible()
   await expect(assigneeRow.getByText("user2@test.local")).toBeVisible()
   await assigneeRow.getByRole("combobox").click()

@@ -10,8 +10,6 @@ export const COLLABORATOR_TASK_STATUSES = [
 ] as const
 
 export type TaskStatus = (typeof TASK_STATUSES)[number]
-export type CollaboratorTaskStatus =
-  (typeof COLLABORATOR_TASK_STATUSES)[number]
 
 export const TaskPrioritySchema = z.enum(TASK_PRIORITIES).nullable()
 
@@ -306,7 +304,6 @@ export const TaskAssignmentHistoryResultSchema = z.object({
   hasMore: z.boolean(),
 })
 
-export type TaskFormDTO = z.infer<typeof TaskFormSchema>
 export type CreateTaskDTO = z.infer<typeof CreateTaskSchema>
 export type UpdateTaskDTO = z.infer<typeof UpdateTaskSchema>
 
@@ -330,19 +327,12 @@ export type TaskWithAssignmentsDTO = z.infer<
   typeof TaskWithAssignmentsSchema
 >
 export type MyAssignmentDTO = z.infer<typeof MyAssignmentSchema>
-export type AssignmentStatusResultDTO = z.infer<
-  typeof AssignmentStatusResultSchema
->
 export type UpdateAssignmentDTO = z.infer<typeof UpdateAssignmentSchema>
 export type ArchiveTaskDTO = z.infer<typeof ArchiveTaskSchema>
 export type UnarchiveTaskDTO = z.infer<typeof UnarchiveTaskSchema>
-export type UnarchiveTaskResultDTO = z.infer<
-  typeof UnarchiveTaskResultSchema
->
-
 // ---------- Task comment schemas ----------
 
-export const TaskCommentSchema = z.object({
+const TaskCommentSchema = z.object({
   content: z
     .string()
     .min(1, { message: "COMMENT_REQUIRED" })
@@ -366,13 +356,6 @@ export const DeleteTaskCommentSchema = z.object({
   commentId: z.uuid(),
 })
 
-export type CreateTaskCommentDTO = z.infer<
-  typeof CreateTaskCommentSchema
->
-export type UpdateTaskCommentDTO = z.infer<
-  typeof UpdateTaskCommentSchema
->
-
 export const TaskCommentWithAuthorSchema = z.object({
   id: z.string(),
   taskId: z.string(),
@@ -394,7 +377,4 @@ export const DeleteTaskCommentResultSchema = z.object({
 
 export type TaskCommentWithAuthorDTO = z.infer<
   typeof TaskCommentWithAuthorSchema
->
-export type DeleteTaskCommentResultDTO = z.infer<
-  typeof DeleteTaskCommentResultSchema
 >

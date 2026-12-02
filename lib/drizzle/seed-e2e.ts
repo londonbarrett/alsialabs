@@ -125,7 +125,8 @@ async function seedRolesProject(): Promise<void> {
         like(tasksTable.name, "E2E wizard gate%"),
         like(tasksTable.name, "E2E repeat gate%"),
         like(tasksTable.name, "E2E multi%"),
-        like(tasksTable.name, "E2E filter%")
+        like(tasksTable.name, "E2E filter%"),
+        like(tasksTable.name, "E2E tasklist%")
       )
     )
 

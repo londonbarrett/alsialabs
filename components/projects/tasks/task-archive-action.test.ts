@@ -39,7 +39,7 @@ describe("createTaskArchiveAction", () => {
       key: "archive",
       label: "Unarchive",
       icon: ArchiveRestore,
-      onSelect: input.onUnarchive,
+      onClick: input.onUnarchive,
     })
   })
 
@@ -47,7 +47,7 @@ describe("createTaskArchiveAction", () => {
     const input = makeInput({ assignments: [{ status: "in_progress" }] })
 
     const action = createTaskArchiveAction(input)
-    action?.onSelect()
+    action?.onClick?.()
 
     expect(action?.icon).toBe(Archive)
     expect(input.onArchiveRequest).toHaveBeenCalledOnce()
@@ -58,7 +58,7 @@ describe("createTaskArchiveAction", () => {
     const input = makeInput({ assignments: [{ status: "done" }] })
 
     const action = createTaskArchiveAction(input)
-    action?.onSelect()
+    action?.onClick?.()
 
     expect(action?.label).toBe("Archive")
     expect(input.onArchiveDirect).toHaveBeenCalledOnce()

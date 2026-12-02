@@ -55,6 +55,38 @@ test("task table has a centred actions column with a comments action", async ({
   await expect(myTasksComments).toHaveCSS("text-align", "center")
 })
 
+test("the task row navigates on click, not on double-click comments or combobox", async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs("user1")
+  await page.goto("/app/proyectos/10000000-0000-4000-8000-000000000001")
+
+  const taskName = "E2E plan the launch"
+  const row = page.getByRole("row", { name: new RegExp(taskName) })
+
+  // The old row double-click shortcut is gone: only the comments action
+  // opens the comments sheet. A plain dblclick dispatches two row clicks,
+  // so dispatch the event itself to isolate the removed handler.
+  await row.dispatchEvent("dblclick")
+  await expect(page).toHaveURL(/\/app\/proyectos\/[^/]+$/)
+  await expect(
+    page.getByPlaceholder("Agregar un comentario...")
+  ).toHaveCount(0)
+
+  // The priority combobox stops propagation: opening it must not navigate.
+  await row.getByRole("combobox").click()
+  await expect(page).toHaveURL(/\/app\/proyectos\/[^/]+$/)
+  await page.keyboard.press("Escape")
+
+  // Clicking a plain cell navigates through the row's own onClick.
+  await row.getByRole("cell").nth(2).click()
+  await expect(page).toHaveURL(/\/tasks\//)
+  await expect(
+    page.getByPlaceholder("Agregar un comentario...")
+  ).toHaveCount(0)
+})
+
 test("the delete icon has the same resting background as the other icons", async ({
   page,
   signInAs,

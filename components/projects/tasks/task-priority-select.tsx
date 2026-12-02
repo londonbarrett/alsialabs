@@ -21,7 +21,6 @@ interface TaskPrioritySelectProps {
   id?: string
   priority: TaskPriorityDTO
   onPriorityChange: (priority: TaskPriorityDTO) => void
-  disabled?: boolean
   fullWidth?: boolean
 }
 
@@ -29,7 +28,6 @@ export function TaskPrioritySelect({
   id,
   priority,
   onPriorityChange,
-  disabled,
   fullWidth,
 }: TaskPrioritySelectProps) {
   const t = useTranslations()
@@ -42,7 +40,6 @@ export function TaskPrioritySelect({
       onValueChange={(v) =>
         onPriorityChange(v === "none" ? null : (v as TaskPriorityDTO))
       }
-      disabled={disabled}
     >
       <SelectTrigger
         id={id}

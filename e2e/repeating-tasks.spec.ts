@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures"
+import { assignmentItem, openTaskFromTable } from "./helpers/task-list"
 
 const PROJECT_ID = "10000000-0000-4000-8000-000000000001"
 const PROJECT_URL = `/app/proyectos/${PROJECT_ID}`
@@ -18,24 +19,17 @@ test("completing a repeating occurrence spawns the next one", async ({
   // The owner closes the occurrence; the repeat cascade creates the next.
   await signInAs("admin")
   await page.goto(PROJECT_URL)
-  const ownerRow = page.getByRole("row", { name: new RegExp(TASK_NAME) })
-  await ownerRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const assigneeRow = page.getByRole("row", {
-    name: /E2E Collaborator/,
-  })
-  await assigneeRow.getByRole("combobox").click()
+  const detail = await openTaskFromTable(page, TASK_NAME)
+  const assignee = assignmentItem(detail, "user2@test.local")
+  await assignee.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   // The row flips optimistically; the toast only lands once the action has
   // committed the completion AND spawned the next occurrence.
   await expect(page.getByText("Siguiente ocurrencia creada")).toBeVisible()
   // The task stays under Open: the closed occurrence is absorbed into
-  // the history panel beside the fresh open one, which holds the only
+  // the history section beside the fresh open one, which holds the only
   // status select.
-  const occurrenceRows = page.getByRole("row", {
-    name: /E2E Collaborator/,
-  })
+  const occurrenceRows = assignmentItem(detail, "user2@test.local")
   await expect(occurrenceRows).toHaveCount(2)
   await expect(occurrenceRows.getByRole("combobox")).toHaveCount(1)
 

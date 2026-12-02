@@ -319,8 +319,6 @@
       "stepDetails": "Detalles",
       "stepScheduling": "Programación",
       "openCount": "{count, plural, one {# abierta} other {# abiertas}}",
-      "blockedCount": "{count, plural, one {# bloqueada} other {# bloqueadas}}",
-      "reviewCount": "{count, plural, one {# en revisión} other {# en revisión}}",
       "closedCount": "{count, plural, one {# cerrada} other {# cerradas}}",
       "assignmentsToggle": "Detalles de asignados",
       "showAssignments": "Mostrar asignaciones",

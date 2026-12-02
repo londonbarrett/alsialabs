@@ -1,9 +1,17 @@
 import type { Locator, Page, Request } from "@playwright/test"
 import { test, expect } from "./fixtures"
+import {
+  assignmentItem,
+  assignmentOccurrence,
+  closeTaskDetail,
+  openTaskFromTable,
+} from "./helpers/task-list"
 
 const PROJECT_ID = "10000000-0000-4000-8000-000000000001"
 const PROJECT_URL = `/app/proyectos/${PROJECT_ID}`
 const EMPTY_PROJECT_URL = `/app/proyectos/10000000-0000-4000-8000-000000000006`
+/** Any task detail route of the roles project, whatever the task id. */
+const TASK_ROUTE = new RegExp(`${PROJECT_URL}/tasks/[^/]+$`)
 
 // E2E Collaborator (user2): the one seeded member every scenario shares.
 // Never user3 — multi-assignee.spec deletes that membership mid-run.
@@ -58,8 +66,8 @@ async function createOneOffTask(
   await dialog.getByLabel("Fecha de vencimiento").fill(toDateInput(day))
   await dialog.getByRole("button", { name: "Crear Tarea" }).click()
   await expect(dialog).toBeHidden()
-  // The commit swaps the optimistic temp id for the real one; expanding
-  // before it would key expansion on the temp row.
+  // The commit swaps the optimistic temp id for the real one; opening the
+  // task route before it lands would name a row the server never knew.
   await expect(page.getByText("Tarea creada").first()).toBeVisible()
 }
 
@@ -143,32 +151,20 @@ async function removeAssigneeAsCancelled(
   ).toHaveCount(0)
 }
 
-/** Expand unless a previous step already left the row expanded. */
-async function expandAssignments(row: Locator): Promise<void> {
-  const toggle = row.getByRole("button", {
-    name: "Detalles de asignados",
-  })
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-    await toggle.click()
-  }
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
-}
-
 /**
- * The assignee's sub-rows are sibling <tr>s right under the task's row (the
- * table renders them flat, see multi-assignee.spec); they carry the email,
- * which the collapsed task row never renders (avatars only).
+ * The assignee's occurrences inside the route-driven detail panel: list
+ * items carrying the email, which the index row never renders (avatars
+ * only). The table has no inline assignment rows anymore — the panel owns
+ * them all.
  */
-function personRows(row: Locator, email = ASSIGNEE_EMAIL): Locator {
-  return row
-    .locator("xpath=following-sibling::tr")
-    .filter({ hasText: email })
+function personRows(detail: Locator, email = ASSIGNEE_EMAIL): Locator {
+  return assignmentItem(detail, email)
 }
 
 /**
- * The occurrence cell renders the row's due date with time in the pinned
+ * The occurrence line renders the row's due date with time in the pinned
  * es-ES locale ("20 nov, 17:00"). Returns its day as a timestamp so a
- * region of cells can be checked newest-first. Year is inferred from the
+ * region of lines can be checked newest-first. Year is inferred from the
  * current date so ordering stays correct across a December→January run.
  */
 const ES_MONTHS = [
@@ -188,7 +184,7 @@ const ES_MONTHS = [
 
 function occurrenceStart(text: string): number {
   const match = text.match(/(\d{1,2})\s+([a-z]+)/i)
-  if (!match) throw new Error(`unparseable occurrence cell: ${text}`)
+  if (!match) throw new Error(`unparseable occurrence line: ${text}`)
   const day = Number(match[1])
   const month = ES_MONTHS.findIndex((name) =>
     (match![2] ?? "").toLowerCase().startsWith(name)
@@ -202,7 +198,7 @@ function occurrenceStart(text: string): number {
 }
 
 /**
- * The history panel's fetches are the only POSTs on this page whose
+ * The history section's fetches are the only POSTs on this page whose
  * arguments carry limit/offset — the key for intercepting or counting
  * them (the action id on the wire is an opaque hash, not the name).
  */
@@ -230,6 +226,39 @@ const openFilter = (page: Page): Locator =>
   page.getByRole("button", { name: "Abiertas", exact: true })
 const archivedFilter = (page: Page): Locator =>
   page.getByRole("button", { name: "Archivadas", exact: true })
+
+/**
+ * Clicks a visibility filter the open detail sheet covers. The sheet is
+ * modal: the index behind it leaves the accessibility tree, so the click
+ * is dispatched on the DOM node instead — React's handler still runs.
+ */
+async function clickFilterBehindSheet(
+  page: Page,
+  label: string
+): Promise<void> {
+  const clicked = await page.evaluate((text) => {
+    const button = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === text
+    )
+    if (!(button instanceof HTMLElement)) return false
+    button.click()
+    return true
+  }, label)
+  expect(clicked, `no filter "${label}" behind the sheet`).toBe(true)
+}
+
+/**
+ * A task's index row read while the detail sheet is open. Role locators
+ * cannot see the inert index, so this is a CSS lookup filtered to the
+ * rows actually on screen (the hidden Activity view keeps its rows in the
+ * DOM, display-none).
+ */
+function visibleRow(page: Page, name: string): Locator {
+  return page
+    .locator("tr")
+    .filter({ hasText: name })
+    .filter({ visible: true })
+}
 
 async function clickRowAction(row: Locator, name: string): Promise<void> {
   await row.getByRole("button", { name, exact: true }).click()
@@ -286,22 +315,21 @@ test("a completed one-off task stays under Open with a Reopen control", async ({
   const row = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(row).toBeVisible()
   await expect(openFilter(page)).toHaveAttribute("aria-pressed", "true")
-  await expandAssignments(row)
 
-  // Status no longer drives list membership: Done keeps the task in Open.
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
   await person.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   await expect(
     page.getByText("Estado actualizado").first()
   ).toBeVisible()
-  await expect(row).toBeVisible()
-  await expect(row).toContainText("1 cerrada")
-  await expect(openFilter(page)).toHaveAttribute("aria-pressed", "true")
+
+  // Status no longer drives list membership: Done keeps the task in Open.
+  // The index is inert behind the modal panel, so read its row with CSS.
+  await expect(visibleRow(page, taskName)).toContainText("1 cerrada")
 
   // Read-only badge and a Reopen control — never a status select.
-  await expandAssignments(row)
   await expect(person).toHaveCount(1)
   await expect(person).toContainText("Completado")
   await expect(person.getByRole("combobox")).toHaveCount(0)
@@ -312,13 +340,13 @@ test("a completed one-off task stays under Open with a Reopen control", async ({
   await expect(
     page.getByText("Estado actualizado").first()
   ).toBeVisible()
-  await expect(row).toBeVisible()
-  await expect(row).toContainText("1 abierta")
-  await expandAssignments(row)
   await expect(person.getByRole("combobox")).toHaveCount(1)
   await expect(reopen).toHaveCount(0)
+  await expect(visibleRow(page, taskName)).toContainText("1 abierta")
 
   // The task never moved: nothing is under Archived.
+  await closeTaskDetail(page, detail)
+  await expect(openFilter(page)).toHaveAttribute("aria-pressed", "true")
   await archivedFilter(page).click()
   await expect(archivedFilter(page)).toHaveAttribute(
     "aria-pressed",
@@ -354,11 +382,11 @@ test("a repeating task emptied through the wizard stays under Open without reope
   await expect(row).toBeVisible()
   await expect(openFilter(page)).toHaveAttribute("aria-pressed", "true")
 
-  await expandAssignments(row)
-  const person = personRows(row)
-  // Zero-open: the initial block renders nothing and the history
-  // panel owns the closed row (its storeTerminal zero-open scope) —
-  // the selector is block-agnostic, so the row-count claims hold.
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
+  // Zero-open: the history section renders the store's closed row from
+  // first paint (its zero-open scope) — the selector is block-agnostic,
+  // so the row-count claims hold.
   await expect(person).toHaveCount(1)
   await expect(person).toContainText("Cancelado")
   await expect(person.getByRole("combobox")).toHaveCount(0)
@@ -371,11 +399,12 @@ test("a repeating task emptied through the wizard stays under Open without reope
   // already on screen, so the click fetches nothing new (deduped
   // against the zero-open scope) and the button goes away without
   // duplicating the row.
-  const loadMore = page.getByRole("button", { name: "Cargar más" })
+  const loadMore = detail.getByRole("button", { name: "Cargar más" })
   await expect(loadMore).toBeVisible()
   await loadMore.click()
   await expect(loadMore).toHaveCount(0)
   await expect(person).toHaveCount(1)
+  await closeTaskDetail(page, detail)
 
   // The wizard is still the way back: Edit stays as an inline icon.
   await expect(
@@ -441,25 +470,28 @@ test("archiving a repeating task spawns nothing, stays editable, and unarchiving
   // Archive closed the open occurrence and spawned no successor.
   await expect(row).not.toContainText("abierta")
   await expect(row).toContainText("1 cerrada")
-  await expandAssignments(row)
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
   await expect(person).toContainText("Completado")
 
   // The history rows are badge-only because repeat chains can't be
-  // reopened — recurrence, not a freeze. The row itself is editable: the
-  // priority select is live on the archived task; the due cell keeps the
-  // task's original date and time, unchanged by archive.
+  // reopened — recurrence, not a freeze.
   await expect(person.getByRole("combobox")).toHaveCount(0)
   await expect(
     person.getByRole("button", { name: "Reabrir" })
   ).toHaveCount(0)
+  await closeTaskDetail(page, detail)
+
+  // The row itself is editable: the priority select is live on the
+  // archived task; the due cell keeps the task's original date and time,
+  // unchanged by archive.
   await expect(row.getByRole("combobox")).toHaveCount(1)
   const originalDueDay = new Intl.DateTimeFormat("es-ES", {
     month: "short",
     day: "numeric",
   }).format(originalEndDate)
-  const dueCell = row.locator("td").nth(2)
+  const dueCell = row.locator("td").nth(3)
   await expect(dueCell).toContainText(originalDueDay)
   await expect(dueCell).not.toContainText(":")
 
@@ -507,8 +539,9 @@ test("archiving a repeating task spawns nothing, stays editable, and unarchiving
   await expect(openFilter(page)).toHaveAttribute("aria-pressed", "true")
   await expect(row).toBeVisible()
   await expect(row).toContainText("1 abierta")
-  await expandAssignments(row)
-  await expect(person.getByRole("combobox")).toHaveCount(1)
+  const reopened = await openTaskFromTable(page, taskName)
+  await expect(personRows(reopened).getByRole("combobox")).toHaveCount(1)
+  await closeTaskDetail(page, reopened)
 })
 
 test("archiving a task with no open assignments skips the disposition dialog", async ({
@@ -537,7 +570,7 @@ test("archiving a task with no open assignments skips the disposition dialog", a
 
   // An all-day task's due cell shows the date only — no assignment-row
   // date or time leaks into it.
-  const dueCell = row.locator("td").nth(2)
+  const dueCell = row.locator("td").nth(3)
   await expect(dueCell).toContainText(
     new Intl.DateTimeFormat("es-ES", {
       month: "short",
@@ -591,29 +624,33 @@ test("a one-off task archived as cancelled returns to Open with its roster intac
   ).toHaveCount(1)
   await expect(row.getByText("E2", { exact: true })).toBeVisible()
 
-  await expandAssignments(row)
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
   await expect(person).toContainText("Cancelado")
 
   // Frozen no more: the archived row reopens its closed occurrence and
   // the reopened row drives the status select. Re-closing as Cancelado
   // leaves the task exactly as it was — nothing spawns while archived.
-  await pinRow(row)
   const reopen = person.getByRole("button", { name: "Reabrir" })
   await expect(reopen).toBeVisible()
   await reopen.click()
   await expect(
     page.getByText("Estado actualizado").first()
   ).toBeVisible()
+  await closeTaskDetail(page, detail)
   await expect(row).toContainText("1 abierta")
-  await pinRow(person)
-  await person.getByRole("combobox").click()
+
+  const reopened = await openTaskFromTable(page, taskName)
+  const personOpen = personRows(reopened)
+  await pinRow(personOpen)
+  await personOpen.getByRole("combobox").click()
   await page.getByRole("option", { name: "Cancelado" }).click()
+  await expect(personOpen).toHaveCount(1)
+  await expect(personOpen).toContainText("Cancelado")
+  await closeTaskDetail(page, reopened)
   await expect(row).toContainText("1 cerrada")
   await expect(row).not.toContainText("abierta")
-  await expect(person).toHaveCount(1)
-  await expect(person).toContainText("Cancelado")
 
   // Editing the archived task is allowed: the added assignee takes the
   // membership row but opens nothing, and the roster-driven column shows
@@ -646,12 +683,14 @@ test("a one-off task archived as cancelled returns to Open with its roster intac
   // its closed history and the Reopen control.
   await expect(row).toContainText("1 cerrada")
   await expect(row).not.toContainText("abierta")
-  await expandAssignments(row)
-  await expect(person).toHaveCount(1)
-  await expect(person).toContainText("Cancelado")
+  const unarchived = await openTaskFromTable(page, taskName)
+  const personFinal = personRows(unarchived)
+  await expect(personFinal).toHaveCount(1)
+  await expect(personFinal).toContainText("Cancelado")
   await expect(
-    person.getByRole("button", { name: "Reabrir" })
+    personFinal.getByRole("button", { name: "Reabrir" })
   ).toBeVisible()
+  await closeTaskDetail(page, unarchived)
 
   // The form seeds from the roster, not from open rows: a zero-open task
   // still shows its assignee.
@@ -690,14 +729,15 @@ test("date-edit spawn opens only for active assignees", async ({
   await saveEdit(page, dialog)
   await expect(row).toContainText("1 abierta")
 
-  await expandAssignments(row)
-  const ownerRow = personRows(row, "user1@test.local")
+  const detail = await openTaskFromTable(page, taskName)
+  const ownerRow = personRows(detail, "user1@test.local")
   await expect(ownerRow).toHaveCount(1)
   await ownerRow.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   await expect(
     page.getByText("Estado actualizado").first()
   ).toBeVisible()
+  await closeTaskDetail(page, detail)
   await expect(row).not.toContainText("abierta")
   await expect(row).toContainText("2 cerradas")
 
@@ -706,11 +746,14 @@ test("date-edit spawn opens only for active assignees", async ({
   await changeDueDate(page, edit, daysFromNow(10))
   await expect(row).toContainText("1 abierta")
   await expect(row).toContainText("2 cerradas")
-  await expandAssignments(row)
-  await expect(ownerRow.getByRole("combobox")).toHaveCount(1)
+  const reopened = await openTaskFromTable(page, taskName)
   await expect(
-    personRows(row).getByRole("combobox")
+    personRows(reopened, "user1@test.local").getByRole("combobox")
+  ).toHaveCount(1)
+  await expect(
+    personRows(reopened).getByRole("combobox")
   ).toHaveCount(0)
+  await closeTaskDetail(page, reopened)
 })
 
 test("a removed project member never spawns on a later date change", async ({
@@ -787,10 +830,11 @@ test("adding an assignee to a repeating task with an in-range date opens their a
   await saveEdit(page, dialog)
 
   await expect(row).toContainText("1 abierta")
-  await expandAssignments(row)
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
   await expect(person.getByRole("combobox")).toHaveCount(1)
+  await closeTaskDetail(page, detail)
 })
 
 test("an all-day assignment row shows only the date, not a time", async ({
@@ -818,15 +862,16 @@ test("an all-day assignment row shows only the date, not a time", async ({
 
   const row = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(row).toContainText("1 abierta")
-  await expandAssignments(row)
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
-  // The assignment cell is the date value itself — no nested label.
+  // The occurrence line is the date value itself — no nested label.
   const label = (
-    (await person.locator("td").nth(2).textContent()) ?? ""
+    (await assignmentOccurrence(person).textContent()) ?? ""
   ).trim()
   expect(label).toMatch(/\d{1,2}\s+\w+/)
   expect(label).not.toContain(":")
+  await closeTaskDetail(page, detail)
 })
 
 test("the Open view orders by due date descending regardless of status", async ({
@@ -882,7 +927,7 @@ function openOccurrenceRow(page: Page, person: Locator): Locator {
 
 /**
  * Close the open occurrence and wait for the spawn commit: the closed row
- * is absorbed into the (still mounted) history panel and the successor
+ * is absorbed into the (still mounted) history section and the successor
  * takes its place, so the person rows grow by exactly one.
  */
 async function closeOpenOccurrence(
@@ -917,80 +962,88 @@ test("closed assignment history pages ten rows at a time", async ({
   const row = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(row).toBeVisible()
   await expect(row.getByLabel("Recurrente")).toBeVisible()
-  await expandAssignments(row)
 
-  const person = personRows(row)
-  await expect(person).toHaveCount(1)
-  const open = openOccurrenceRow(page, person)
-  const occurrence = open.locator("td").nth(2)
-
-  // Display split: the due cell reads the task's own due date (the
-  // window end, 30 days out), not the lead occurrence's date, while an
-  // assignment row shows its own occurrence due time and never a range.
-  const dueCell = (await row.locator("td").nth(2).textContent()) ?? ""
+  // Display split: the index due cell reads the task's own due date (the
+  // window end, 30 days out), not the lead occurrence's date. Read it
+  // before opening the panel — the modal sheet hides the index from role
+  // locators.
+  const dueCell = (await row.locator("td").nth(3).textContent()) ?? ""
   const windowDay = new Intl.DateTimeFormat("es-ES", {
     month: "short",
     day: "numeric",
   }).format(windowEnd)
   expect(dueCell).toContain(windowDay)
+
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
+  await expect(person).toHaveCount(1)
+  const open = openOccurrenceRow(page, person)
+  const occurrence = assignmentOccurrence(open)
+
+  // An assignment line shows its own occurrence due time and never a range.
   const occurrenceCell = (await occurrence.textContent()) ?? ""
   expect(occurrenceCell).not.toContain(":")
   expect(occurrenceCell).not.toContain("–")
 
   // Close the open occurrence 11 times: every close spawns the next day's
   // successor, which is the row closed next. The last window read is the
-  // row closed last: the newest history entry. The row stays mounted
-  // under Open, so each closed row is absorbed as it happens.
+  // row closed last: the newest history entry. The panel stays mounted,
+  // so each closed row is absorbed as it happens.
   let lastClosedWindow = ""
   for (let i = 0; i < 11; i++) {
     const before = await occurrence.textContent()
-    if (!before) throw new Error("occurrence cell had no text")
+    if (!before) throw new Error("occurrence line had no text")
     lastClosedWindow = before
     await closeOpenOccurrence(page, person, i + 1)
   }
 
-  // The status cell carries the task-level terminal total — all 11
+  // The index status cell carries the task-level terminal total — all 11
   // closed rows (a server-side count, never a count of loaded rows) —
-  // beside the single open successor.
-  await expect(row).toContainText("1 abierta")
-  await expect(row).toContainText("11 cerradas")
+  // beside the single open successor. The index is inert behind the modal
+  // panel, so read its row with CSS.
+  await expect(visibleRow(page, taskName)).toContainText("1 abierta")
+  await expect(visibleRow(page, taskName)).toContainText("11 cerradas")
 
   // A fresh mount shows only the open successor: closed history loads
-  // through Load More, ten at a time, appended below it.
+  // through Load More, ten at a time, appended below it. Reloading on the
+  // task route remounts the panel from the server seed.
   await page.reload()
-  await expandAssignments(row)
-  await expect(person).toHaveCount(1)
-  await expect(person.getByRole("combobox")).toHaveCount(1)
-  const loadMore = page.getByRole("button", { name: "Cargar más" })
+  const fresh = page.getByRole("dialog", { name: taskName, exact: true })
+  await expect(fresh).toBeVisible()
+  const personFresh = personRows(fresh)
+  await expect(personFresh).toHaveCount(1)
+  await expect(personFresh.getByRole("combobox")).toHaveCount(1)
+  const loadMore = fresh.getByRole("button", { name: "Cargar más" })
   await expect(loadMore).toBeVisible()
   await loadMore.click()
-  await expect(person).toHaveCount(11)
-  await expect(person.getByRole("combobox")).toHaveCount(1)
+  await expect(personFresh).toHaveCount(11)
+  await expect(personFresh.getByRole("combobox")).toHaveCount(1)
   await loadMore.click()
-  await expect(person).toHaveCount(12)
+  await expect(personFresh).toHaveCount(12)
   await expect(loadMore).toHaveCount(0)
 
   // Newest first (createdAt DESC): the first appended row is the
   // occurrence closed last, with the older page below it instead of
   // above; the open successor still leads the block.
-  await expect(person.nth(1).locator("td").nth(2)).toHaveText(
+  await expect(assignmentOccurrence(personFresh.nth(1))).toHaveText(
     lastClosedWindow
   )
 
-  // Newest first across the whole merged closed region too: the panel
+  // Newest first across the whole merged closed region too: the section
   // re-sorts everything it renders by startDate DESC (sortClosedRows),
   // so the two fetched pages' order can never leak into the display.
   // The spawn loop gives strictly ordered occurrence days.
   const closedDays: number[] = []
-  const personCount = await person.count()
+  const personCount = await personFresh.count()
   for (let i = 1; i < personCount; i++) {
-    const cell = await person.nth(i).locator("td").nth(2).textContent()
+    const cell = await assignmentOccurrence(personFresh.nth(i)).textContent()
     closedDays.push(occurrenceStart(cell ?? ""))
   }
   expect(closedDays).toHaveLength(11)
   for (let i = 1; i < closedDays.length; i++) {
     expect(closedDays[i]).toBeLessThan(closedDays[i - 1])
   }
+  await closeTaskDetail(page, fresh)
 })
 
 test("closing after an exhausted history re-arms Load More for the new row", async ({
@@ -1013,9 +1066,8 @@ test("closing after an exhausted history re-arms Load More for the new row", asy
   })
   const row = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(row).toBeVisible()
-  await expandAssignments(row)
-
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
 
   // Close the open occurrence ten times: ten closed rows fill exactly
@@ -1023,59 +1075,62 @@ test("closing after an exhausted history re-arms Load More for the new row", asy
   for (let i = 0; i < 10; i++) {
     await closeOpenOccurrence(page, person, i + 1)
   }
-  await expect(row).toContainText("10 cerradas")
+  await expect(visibleRow(page, taskName)).toContainText("10 cerradas")
 
-  // A fresh mount (reload) shows only the open successor; one click
-  // fetches all ten closed rows and the button goes.
+  // A fresh mount (reload on the task route) shows only the open
+  // successor; one click fetches all ten closed rows and the button goes.
   await page.reload()
-  await expandAssignments(row)
-  await expect(person).toHaveCount(1)
-  const loadMore = page.getByRole("button", { name: "Cargar más" })
+  const fresh = page.getByRole("dialog", { name: taskName, exact: true })
+  await expect(fresh).toBeVisible()
+  const personFresh = personRows(fresh)
+  await expect(personFresh).toHaveCount(1)
+  const loadMore = fresh.getByRole("button", { name: "Cargar más" })
   await expect(loadMore).toBeVisible()
   await loadMore.click()
-  await expect(person).toHaveCount(11)
+  await expect(personFresh).toHaveCount(11)
   await expect(loadMore).toHaveCount(0)
 
   // Close the open successor: the spawn inserts fresh history — now
-  // eleven closed rows, one page beyond what the panel displays.
+  // eleven closed rows, one page beyond what the section displays.
   // Drain the toasts first: a stack still on screen can sit on top of
   // the options portal mid-click.
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
 
-  const open = openOccurrenceRow(page, person)
+  const open = openOccurrenceRow(page, personFresh)
   await pinRow(open)
-  const justClosedWindow = await open.locator("td").nth(2).textContent()
-  if (!justClosedWindow) throw new Error("occurrence cell had no text")
+  const justClosedWindow = await assignmentOccurrence(open).textContent()
+  if (!justClosedWindow) throw new Error("occurrence line had no text")
   await open.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
 
-  // The just-closed row is visible WITHOUT any click: the panel
+  // The just-closed row is visible WITHOUT any click: the section
   // absorbed the open→terminal transition at pend (the copy persists
   // past the spawn commit). History loads only on Load More, so the
   // close itself issues no history request and the ten previously
   // fetched rows keep their place (nth(1): the open successor leads,
   // the newest closed row is first in the sorted closed region).
-  await expect(person).toHaveCount(12)
+  await expect(personFresh).toHaveCount(12)
   await expect(open).toHaveCount(1)
-  await expect(person.nth(1)).toContainText(justClosedWindow)
+  await expect(personFresh.nth(1)).toContainText(justClosedWindow)
 
   // The signature reset re-arms the button: eleven closed rows are one
-  // page beyond the ten the panel had paged before the close, and the
+  // page beyond the ten the section had paged before the close, and the
   // offset restarts at 0.
   await expect(loadMore).toBeVisible()
   await loadMore.click()
   // Offset 0 returns the ten newest closed rows — the absorbed one
   // plus nine already displayed — so the page dedupes to nothing and
   // the count holds; hasMore stays true (eleven closed rows in all).
-  await expect(person).toHaveCount(12)
-  await expect(person.nth(1)).toContainText(justClosedWindow)
+  await expect(personFresh).toHaveCount(12)
+  await expect(personFresh.nth(1)).toContainText(justClosedWindow)
   await expect(loadMore).toBeVisible()
   // The second click pages the last row (offset 10): already
   // displayed → deduped again, hasMore false, the button leaves.
   await loadMore.click()
   await expect(loadMore).toHaveCount(0)
-  await expect(person).toHaveCount(12)
-  await expect(person.nth(1)).toContainText(justClosedWindow)
+  await expect(personFresh).toHaveCount(12)
+  await expect(personFresh.nth(1)).toContainText(justClosedWindow)
+  await closeTaskDetail(page, fresh)
 })
 
 test("a repeating close keeps its closed badge while history is blocked", async ({
@@ -1094,15 +1149,14 @@ test("a repeating close keeps its closed badge while history is blocked", async 
   })
   const row = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(row).toBeVisible()
-  await expandAssignments(row)
-
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
 
-  // Block the history panel's fetches (their arguments carry
+  // Block the history section's fetches (their arguments carry
   // limit/offset) before the close: the closed row that appears must
-  // come from the panel absorbing the open→terminal transition — and
-  // the panel issues no history request at all (closed history loads
+  // come from the section absorbing the open→terminal transition — and
+  // the section issues no history request at all (closed history loads
   // only on Load More), so nothing even reaches the route.
   let blockedHistoryFetches = 0
   await page.route("**/*", async (route) => {
@@ -1153,27 +1207,30 @@ test("a close surfaces only the session-closed row, never old history", async ({
   })
   const row = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(row).toBeVisible()
-  await expandAssignments(row)
-
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
   const open = openOccurrenceRow(page, person)
-  const occurrence = open.locator("td").nth(2)
+  const occurrence = assignmentOccurrence(open)
 
-  // Old closed history: two closes, then a reload so the panel mounts
+  // Old closed history: two closes, then a reload so the section mounts
   // fresh — two closed rows exist server-side while the panel shows
   // only the open successor. No Load More click anywhere below.
   const oldWindows: string[] = []
   for (let i = 0; i < 2; i++) {
     const before = await occurrence.textContent()
-    if (!before) throw new Error("occurrence cell had no text")
+    if (!before) throw new Error("occurrence line had no text")
     oldWindows.push(before)
     await closeOpenOccurrence(page, person, i + 1)
   }
-  await expect(row).toContainText("2 cerradas")
+  await expect(visibleRow(page, taskName)).toContainText("2 cerradas")
   await page.reload()
-  await expandAssignments(row)
-  await expect(person).toHaveCount(1)
+  const fresh = page.getByRole("dialog", { name: taskName, exact: true })
+  await expect(fresh).toBeVisible()
+  const personFresh = personRows(fresh)
+  await expect(personFresh).toHaveCount(1)
+  const openFresh = openOccurrenceRow(page, personFresh)
+  const occurrenceFresh = assignmentOccurrence(openFresh)
 
   // Drain the creation/close toasts: the next success toast is this
   // close's settle, which lands once the spawn commit has landed.
@@ -1187,13 +1244,13 @@ test("a close surfaces only the session-closed row, never old history", async ({
     })
     .catch(() => null)
 
-  await pinRow(open)
-  const justClosedWindow = await occurrence.textContent()
-  if (!justClosedWindow) throw new Error("occurrence cell had no text")
-  await open.getByRole("combobox").click()
+  await pinRow(openFresh)
+  const justClosedWindow = await occurrenceFresh.textContent()
+  if (!justClosedWindow) throw new Error("occurrence line had no text")
+  await openFresh.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
-  await expect(person).toHaveCount(2)
-  await expect(open).toHaveCount(1)
+  await expect(personFresh).toHaveCount(2)
+  await expect(openFresh).toHaveCount(1)
 
   // The close issues NO history request: history loads only on Load
   // More.
@@ -1203,12 +1260,12 @@ test("a close surfaces only the session-closed row, never old history", async ({
   // is the ONLY closed row on screen: three closed rows exist on the
   // server (two old + this one), zero Load More clicks have happened,
   // so the two pre-existing rows must still be behind the button.
-  await expect(person.nth(1)).toContainText(justClosedWindow)
+  await expect(personFresh.nth(1)).toContainText(justClosedWindow)
   for (const oldWindow of oldWindows) {
-    await expect(person.filter({ hasText: oldWindow })).toHaveCount(0)
+    await expect(personFresh.filter({ hasText: oldWindow })).toHaveCount(0)
   }
   await expect(
-    page.getByRole("button", { name: "Cargar más" })
+    fresh.getByRole("button", { name: "Cargar más" })
   ).toBeVisible()
 })
 
@@ -1237,14 +1294,15 @@ test("a removed assignee can be reassigned with the closed row in history", asyn
   // plus a closed row with Reopen.
   await expect(row).toBeVisible()
   await expect(row).toContainText("1 cerrada")
-  await expandAssignments(row)
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await expect(person).toHaveCount(1)
   await expect(person).toContainText("Cancelado")
   await expect(
     person.getByRole("button", { name: "Reabrir" })
   ).toBeVisible()
   await expect(person.getByRole("combobox")).toHaveCount(0)
+  await closeTaskDetail(page, detail)
 
   // Reassign the same member: membership returns (a removed person is
   // re-selectable) and their open row lands beside the old cancelled
@@ -1259,18 +1317,20 @@ test("a removed assignee can be reassigned with the closed row in history", asyn
     .click()
   await saveEdit(page, secondEdit)
 
-  await expandAssignments(row)
-  await expect(row).toContainText("1 abierta")
-  await expect(person).toHaveCount(2)
-  await expect(person.getByRole("combobox")).toHaveCount(1)
-  await expect(person.filter({ hasText: "Por hacer" })).toHaveCount(1)
-  await expect(person.filter({ hasText: "Cancelado" })).toHaveCount(1)
+  const reopened = await openTaskFromTable(page, taskName)
+  const personAgain = personRows(reopened)
+  await expect(personAgain).toHaveCount(2)
+  await expect(personAgain.getByRole("combobox")).toHaveCount(1)
+  await expect(personAgain.filter({ hasText: "Por hacer" })).toHaveCount(1)
+  await expect(personAgain.filter({ hasText: "Cancelado" })).toHaveCount(1)
   await expect(
-    person.getByRole("button", { name: "Reabrir" })
+    personAgain.getByRole("button", { name: "Reabrir" })
   ).toHaveCount(1)
   await expect(
-    page.getByRole("button", { name: "Cargar más" })
+    reopened.getByRole("button", { name: "Cargar más" })
   ).toHaveCount(0)
+  await closeTaskDetail(page, reopened)
+  await expect(row).toContainText("1 abierta")
 })
 
 test("the Archived filter has its own empty message", async ({
@@ -1327,12 +1387,13 @@ test("a plain save after unarchive never reopens work, and extending the due dat
   await expect(row).toBeVisible()
   await expect(row).toContainText("1 abierta")
 
-  await expandAssignments(row)
-  const person = personRows(row)
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
   await pinRow(person)
   await person.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   await expect(page.getByText("Estado actualizado").first()).toBeVisible()
+  await closeTaskDetail(page, detail)
   await expect(row).not.toContainText("abierta")
 
   // The only row is already terminal, so there is no open work to close:
@@ -1362,15 +1423,16 @@ test("a plain save after unarchive never reopens work, and extending the due dat
   const edit = await openEdit(page, row)
   await changeDueDate(page, edit, daysFromNow(10))
   await expect(row).toContainText("1 abierta")
-  await expandAssignments(row)
-  const open = openOccurrenceRow(page, personRows(row))
+  const reopened = await openTaskFromTable(page, taskName)
+  const open = openOccurrenceRow(page, personRows(reopened))
   await expect(open).toHaveCount(1)
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const startCell = await open.locator("td").nth(2).textContent()
+  const startCell = await assignmentOccurrence(open).textContent()
   expect(occurrenceStart(startCell ?? "")).toBeGreaterThanOrEqual(
     today.getTime()
   )
+  await closeTaskDetail(page, reopened)
 })
 
 test("a project owner's own repeating occurrence spawns a successor when closed", async ({
@@ -1392,8 +1454,8 @@ test("a project owner's own repeating occurrence spawns a successor when closed"
   await expect(row).toBeVisible()
   await expect(row).toContainText("1 abierta")
 
-  await expandAssignments(row)
-  const person = personRows(row, "user1@test.local")
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail, "user1@test.local")
   await expect(person).toHaveCount(1)
   await pinRow(person)
   await person.getByRole("combobox").click()
@@ -1403,12 +1465,13 @@ test("a project owner's own repeating occurrence spawns a successor when closed"
   await expect(
     page.getByText("Siguiente ocurrencia creada").first()
   ).toBeVisible()
+  await expect(openOccurrenceRow(page, person)).toHaveCount(1)
+  await closeTaskDetail(page, detail)
   await expect(row).toContainText("1 abierta")
   await expect(row).toContainText("1 cerrada")
-  await expect(openOccurrenceRow(page, person)).toHaveCount(1)
 })
 
-test("switching filters preserves each view's expanded task rows", async ({
+test("switching filters keeps the route-driven detail open over either view", async ({
   page,
   signInAs,
 }) => {
@@ -1419,7 +1482,7 @@ test("switching filters preserves each view's expanded task rows", async ({
   await page.goto(PROJECT_URL)
 
   // One open task and one archived task, so each filter renders its own
-  // TasksTable and the two views can be expanded independently.
+  // TasksTable and the detail can be checked over both.
   await createOneOffTask(page, {
     name: openName,
     assignee: true,
@@ -1434,6 +1497,14 @@ test("switching filters preserves each view's expanded task rows", async ({
   const archivedRow = page.getByRole("row", {
     name: new RegExp(archivedName),
   })
+  // Both creations show the same "Tarea creada" toast, so that toast does
+  // not prove this second task committed. The row carries the optimistic
+  // temp id until the server swaps it for the real one; archiving before
+  // that would send the temp id to the server.
+  await expect(archivedRow).toHaveAttribute(
+    "data-task-id",
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+  )
   // Archive inline rather than via the toast-waiting helper: under full
   // suite load a delayed sonner toast can flake, while the optimistic
   // store update that moves the row is the signal this test cares about.
@@ -1444,50 +1515,38 @@ test("switching filters preserves each view's expanded task rows", async ({
     .getByRole("button", { name: "Marcar como finalizada" })
     .click()
   await expect(archiveDialog).toBeHidden()
-  await expect(archivedRow).toHaveCount(0)
+  // The optimistic removal waits on the server commit; under full-suite load
+  // that round trip can outlast the default assertion timeout.
+  await expect(archivedRow).toHaveCount(0, { timeout: 20_000 })
 
-  // Expand the open task's assignments, then leave the view.
-  await expandAssignments(openRow)
-  await expect(personRows(openRow)).toHaveCount(1)
-  await expect(
-    openRow.getByRole("button", { name: "Detalles de asignados" })
-  ).toHaveAttribute("aria-expanded", "true")
+  // Open the open task's detail, then switch the filter behind it: the
+  // panel reads the store, not the filtered view, so it stays open while
+  // the index swaps which rows it shows.
+  const detail = await openTaskFromTable(page, openName)
+  await expect(personRows(detail)).toHaveCount(1)
+  await clickFilterBehindSheet(page, "Archivadas")
+  await expect(detail).toBeVisible()
+  await expect(page).toHaveURL(TASK_ROUTE)
+  // The Archived view's row is on screen behind the panel; the Open
+  // view's row is hidden with its Activity view (CSS: the index is inert
+  // to role locators while the modal panel is open).
+  await expect(visibleRow(page, archivedName)).toHaveCount(1)
+  await expect(visibleRow(page, openName)).toHaveCount(0)
 
-  // The hidden view is removed from the accessibility tree, so the open
-  // row is gone while Archived is selected.
-  await archivedFilter(page).click()
-  await expect(archivedFilter(page)).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  )
-  await expect(openRow).toHaveCount(0)
-
-  // Expand the archived task's assignments too — its own view's state.
-  await expect(archivedRow).toBeVisible()
-  await expandAssignments(archivedRow)
-  await expect(personRows(archivedRow)).toHaveCount(1)
-  await expect(
-    archivedRow.getByRole("button", { name: "Detalles de asignados" })
-  ).toHaveAttribute("aria-expanded", "true")
-
-  // Back to Open: the open row kept its expanded assignment rows instead
-  // of remounting fresh, while the archived row is now hidden.
-  await openFilter(page).click()
-  await expect(openFilter(page)).toHaveAttribute("aria-pressed", "true")
-  await expect(archivedRow).toHaveCount(0)
+  // Back to Open: the same detail is still there over the open row.
+  await clickFilterBehindSheet(page, "Abiertas")
+  await expect(detail).toBeVisible()
+  await expect(visibleRow(page, openName)).toHaveCount(1)
+  await closeTaskDetail(page, detail)
   await expect(openRow).toBeVisible()
-  await expect(
-    openRow.getByRole("button", { name: "Detalles de asignados" })
-  ).toHaveAttribute("aria-expanded", "true")
-  await expect(personRows(openRow)).toHaveCount(1)
 
-  // Switching again, the Archived view still holds its own expansion.
+  // The archived task opens its own detail from the Archived view.
   await archivedFilter(page).click()
   await expect(archivedRow).toBeVisible()
-  await expect(
-    archivedRow.getByRole("button", { name: "Detalles de asignados" })
-  ).toHaveAttribute("aria-expanded", "true")
-  await expect(personRows(archivedRow)).toHaveCount(1)
+  const archivedDetail = await openTaskFromTable(page, archivedName)
+  await expect(personRows(archivedDetail)).toHaveCount(1)
+  await closeTaskDetail(page, archivedDetail)
+  await expect(archivedRow).toBeVisible()
 })
 
 test("a collaborator never sees a Reopen control", async ({

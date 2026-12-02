@@ -48,7 +48,7 @@ export function atTime(
   )
 }
 
-export type AssignmentWindow = {
+type AssignmentWindow = {
   startDate: Date | null
   endDate: Date | null
 }

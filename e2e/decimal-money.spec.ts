@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures"
+import { assignmentItem, openTaskFromTable } from "./helpers/task-list"
 
 const PROJECT_ID = "10000000-0000-4000-8000-000000000001"
 const PROJECT_URL = `/app/proyectos/${PROJECT_ID}`
@@ -53,15 +54,14 @@ test("a task cost of 12.50 persists and its row total shows cents", async ({
   await page.reload()
   const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(taskRow).toBeVisible()
-  await expect(taskRow.getByRole("cell").nth(3)).toHaveText("$0")
+  await expect(taskRow.getByRole("cell").nth(4)).toHaveText("$0")
 
-  // The inline assignment cost input reads the persisted decimal string.
-  await taskRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const costCell = taskRow.locator("xpath=following-sibling::tr[1]")
+  // The assignment cost input in the route-driven panel reads the persisted
+  // decimal string.
+  const detail = await openTaskFromTable(page, taskName)
+  const assignment = assignmentItem(detail, "user1@test.local")
   await expect(
-    costCell.getByRole("textbox", { name: "Costo" })
+    assignment.getByRole("textbox", { name: "Costo" })
   ).toHaveValue("$12.50")
 })
 
@@ -254,7 +254,7 @@ test("a whole-dollar cost still renders as $150 with no cents", async ({
   const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(taskRow).toBeVisible()
   // The assignment is still open, so the closed-only task total is $0.
-  const totalCell = taskRow.getByRole("cell").nth(3)
+  const totalCell = taskRow.getByRole("cell").nth(4)
   await expect(totalCell).toHaveText("$0")
 
   // The stored "150" must normalize back to whole dollars (no ".00" cents)

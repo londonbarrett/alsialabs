@@ -6,6 +6,10 @@
  * schemas in `actions/<domain>/schemas.ts`.
  */
 
+import type {
+  TaskPriorityDTO,
+  TaskWithAssignmentsDTO,
+} from "@/actions/tasks/schemas"
 import type { LucideIcon } from "lucide-react"
 
 /** Project roles, as resolved by `resolveProjectAccess` and checked by the capability helpers in `lib/util/project-roles.ts`. */
@@ -89,11 +93,23 @@ export type TaskAssigneeIdentity = {
  * items (mobile) rendered by `ActionMenu`. `label` is the short tooltip label,
  * not a sentence about the entity.
  */
+/** Row callbacks shared by the desktop table and mobile list presentations. */
+export type TaskCardActions = {
+  onPriorityChange: (taskId: string, priority: TaskPriorityDTO) => void
+  onDelete: (taskId: string) => Promise<void>
+  onEdit: (task: TaskWithAssignmentsDTO) => void
+  onArchive: (taskId: string, closeAs: "done" | "cancelled") => void
+  onUnarchive: (taskId: string) => void
+  onComments: (task: TaskWithAssignmentsDTO) => void
+}
+
 export type MenuAction = {
   key: string
   label: string
   icon: LucideIcon
-  onSelect: () => void
+  /** Exactly one of `onClick` (button) or `href` (link) should be provided. */
+  onClick?: () => void
+  /** Renders the action as a real link, so open-in-new-tab and copy-link work. */
+  href?: string
   destructive?: boolean
-  disabled?: boolean
 }

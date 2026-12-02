@@ -109,7 +109,7 @@ export function SalesActionMenu({
       key: "view-payments",
       label: t("sales.viewPayments"),
       icon: Banknote,
-      onSelect: onViewPayments,
+      onClick: onViewPayments,
     },
   ]
 
@@ -118,7 +118,7 @@ export function SalesActionMenu({
       key: "send",
       label: t("sales.sendInvoice"),
       icon: Send,
-      onSelect: handleSend,
+      onClick: handleSend,
     })
   }
   if (
@@ -130,7 +130,7 @@ export function SalesActionMenu({
       key: "record-payment",
       label: t("sales.recordPayment"),
       icon: HandCoins,
-      onSelect: onRecordPayment,
+      onClick: onRecordPayment,
     })
   }
   if (
@@ -142,7 +142,7 @@ export function SalesActionMenu({
       key: "cancel",
       label: t("sales.cancelInvoice"),
       icon: X,
-      onSelect: handleCancel,
+      onClick: handleCancel,
     })
   }
   if (invoice.status === "cancelled") {
@@ -150,7 +150,7 @@ export function SalesActionMenu({
       key: "reopen",
       label: t("sales.reopenInvoice"),
       icon: Undo2,
-      onSelect: handleReopen,
+      onClick: handleReopen,
     })
   }
 

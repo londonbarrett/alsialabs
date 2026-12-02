@@ -5,7 +5,6 @@ import type {
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
 import type { TaskAssigneeIdentity } from "@/lib/types"
-import { assignmentCounts } from "./filter"
 import {
   assigneeIdentities,
   freshlyClosedRows,
@@ -468,21 +467,5 @@ describe("selectTasks", () => {
         "archived"
       ).map((t) => t.id)
     ).toEqual(["archived-late", "archived-early", "archived-no-due"])
-  })
-})
-
-describe("assignmentCounts", () => {
-  it("still counts a status mix", () => {
-    const rows = ["todo", "blocked", "in_review", "done"].map(
-      (status) =>
-        makeAssignment({
-          status: status as TaskAssignmentDTO["status"],
-        })
-    )
-    expect(assignmentCounts(rows)).toEqual({
-      open: 3,
-      blocked: 1,
-      review: 1,
-    })
   })
 })

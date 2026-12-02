@@ -1,4 +1,9 @@
 import { test, expect } from "./fixtures"
+import {
+  assignmentItem,
+  closeTaskDetail,
+  openTaskFromTable,
+} from "./helpers/task-list"
 
 const PROJECT_ID = "10000000-0000-4000-8000-000000000001"
 const PROJECT_URL = `/app/proyectos/${PROJECT_ID}`
@@ -34,30 +39,26 @@ test("an owner recosts an assignment inline and the new cost persists", async ({
   await dialog.getByRole("button", { name: "Crear Tarea" }).click()
   await expect(dialog).toBeHidden()
 
-  // Wait for the server commit before expanding: it swaps the temp task id
-  // for the real one and would otherwise reset the expansion.
+  // Wait for the server commit before opening the route: it swaps the temp
+  // task id for the real one, and the route must name the server row.
   await expect(page.getByText("Tarea creada")).toBeVisible({
     timeout: 20_000,
   })
   await page.reload()
 
-  const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await expect(taskRow).toBeVisible()
-  await taskRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const costCell = taskRow.locator("xpath=following-sibling::tr[1]")
-  const costInput = costCell.getByRole("textbox", { name: "Costo" })
+  const detail = await openTaskFromTable(page, taskName)
+  const assignment = assignmentItem(detail, "user1@test.local")
+  const costInput = assignment.getByRole("textbox", { name: "Costo" })
   await expect(costInput).toHaveValue("$100")
 
   // Cost and note are local drafts: nothing is written until Save is clicked.
   await costInput.fill("150")
   await expect(costInput).toHaveValue("$150")
-  const noteInput = costCell.getByRole("textbox", {
+  const noteInput = assignment.getByRole("textbox", {
     name: "Comentarios",
   })
   await noteInput.fill("Buen desempeño")
-  const saveButton = costCell.getByRole("button", { name: "Guardar" })
+  const saveButton = assignment.getByRole("button", { name: "Guardar" })
   await expect(saveButton).toBeVisible()
   await saveButton.click()
   await expect(saveButton).toBeDisabled()
@@ -68,21 +69,20 @@ test("an owner recosts an assignment inline and the new cost persists", async ({
   })
 
   // A fresh server seed must report the persisted values, not the optimistic
-  // ones: reloading and re-expanding reads the assignment straight from the DB.
+  // ones: the route survives the reload, so the detail reopens on its own
+  // and reads the assignment straight from the DB.
   await page.reload()
-  const reloadedRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await expect(reloadedRow).toBeVisible()
-  await reloadedRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const reloadedAssignmentRow = reloadedRow.locator(
-    "xpath=following-sibling::tr[1]"
-  )
+  const reloadedDetail = page.getByRole("dialog", {
+    name: taskName,
+    exact: true,
+  })
+  await expect(reloadedDetail).toBeVisible()
+  const reloadedAssignment = assignmentItem(reloadedDetail, "user1@test.local")
   await expect(
-    reloadedAssignmentRow.getByRole("textbox", { name: "Costo" })
+    reloadedAssignment.getByRole("textbox", { name: "Costo" })
   ).toHaveValue("$150")
   await expect(
-    reloadedAssignmentRow.getByRole("textbox", {
+    reloadedAssignment.getByRole("textbox", {
       name: "Comentarios",
     })
   ).toHaveValue("Buen desempeño")
@@ -124,11 +124,11 @@ test("total cost shows on the task row and in both My Tasks tabs", async ({
   })
   await page.reload()
 
-  // Name, assignees, status, priority, due date, then the total column.
+  // Name, assignees, status, due date, cost, priority, then actions.
   // Both assignments are still open, so the closed-only server total is $0.
   const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
   await expect(taskRow).toBeVisible()
-  await expect(taskRow.getByRole("cell").nth(3)).toHaveText("$0")
+  await expect(taskRow.getByRole("cell").nth(4)).toHaveText("$0")
 
   // The collaborator sees their assignment's own cost in the active tab.
   await signInAs("user2")
@@ -142,19 +142,17 @@ test("total cost shows on the task row and in both My Tasks tabs", async ({
   // tab, where the cost must still be displayed.
   await signInAs("user1")
   await page.goto(PROJECT_URL)
-  const ownerRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await expect(ownerRow).toBeVisible()
-  await ownerRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const collaboratorRow = ownerRow
-    .locator("xpath=following-sibling::tr[position() <= 2]")
-    .filter({ hasText: "E2E Collaborator" })
-  await collaboratorRow.getByRole("combobox").click()
+  const detail = await openTaskFromTable(page, taskName)
+  const collaborator = assignmentItem(detail, "user2@test.local")
+  await collaborator.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible()
-  // The owner's task row now counts the one closed (done) assignment: $75.
-  await expect(ownerRow.getByRole("cell").nth(3)).toHaveText("$75")
+  // Close the panel to read the index: the modal sheet takes the table out
+  // of the accessibility tree. The owner's task row now counts the one
+  // closed (done) assignment: $75.
+  await closeTaskDetail(page, detail)
+  const ownerRow = page.getByRole("row", { name: new RegExp(taskName) })
+  await expect(ownerRow.getByRole("cell").nth(4)).toHaveText("$75")
 
   await signInAs("user2")
   await page.goto("/app/mis-tareas")

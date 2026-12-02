@@ -60,8 +60,15 @@ export function ProjectView({ children }: ProjectViewProps) {
     },
   ]
 
+  // The tasks tab owns the nested detail route too, so its highlight is a
+  // prefix match; every other tab still matches its pathname exactly.
+  const isSectionActive = (href: string) =>
+    href === basePath
+      ? pathname === basePath || pathname.startsWith(`${basePath}/tasks/`)
+      : href === pathname
+
   const currentSection =
-    sections.find((section) => section.href === pathname) ?? sections[0]
+    sections.find((section) => isSectionActive(section.href)) ?? sections[0]
   const CurrentIcon = currentSection.icon
 
   function handleSectionChange(value: string | null) {
@@ -101,10 +108,10 @@ export function ProjectView({ children }: ProjectViewProps) {
               <Link
                 key={section.value}
                 href={section.href}
-                aria-current={section.href === pathname ? "page" : undefined}
+                aria-current={isSectionActive(section.href) ? "page" : undefined}
                 className={cn(
                   "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap transition-all hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring",
-                  section.href === pathname
+                  isSectionActive(section.href)
                     ? "bg-background text-foreground shadow-sm dark:border-input dark:bg-input/30 dark:text-foreground"
                     : "text-foreground/60 dark:text-muted-foreground dark:hover:text-foreground"
                 )}

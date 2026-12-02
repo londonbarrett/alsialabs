@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures"
+import { assignmentItem, openTaskFromTable } from "./helpers/task-list"
 
 const PROJECT_ID = "10000000-0000-4000-8000-000000000001"
 const PROJECT_URL = `/app/proyectos/${PROJECT_ID}`
@@ -7,6 +8,12 @@ const GASTOS_URL = `${PROJECT_URL}/gastos`
 function toDateInput(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
+
+// The specs below create tasks due today, so assert the rendered short month
+// relative to today instead of pinning a month that goes stale on the 1st.
+const TODAY_SHORT_MONTH = new Intl.DateTimeFormat("es-ES", {
+  month: "short",
+}).format(new Date())
 
 test("expanded task rows keep the expenses table aligned", async ({
   page,
@@ -32,10 +39,11 @@ test("expanded task rows keep the expenses table aligned", async ({
   await expect(page.getByText("Tarea creada")).toBeVisible({ timeout: 20_000 })
   await page.reload()
 
-  const taskRow = page.getByRole("row", { name: new RegExp(taskName) })
-  await taskRow.getByRole("button", { name: "Detalles de asignados" }).click()
-  const openRow = taskRow.locator("xpath=following-sibling::tr[1]")
-  await openRow.getByRole("combobox").click()
+  // Close the assignment through the task's route-driven panel so the
+  // expenses table has a closed row to align.
+  const detail = await openTaskFromTable(page, taskName)
+  const assignment = assignmentItem(detail, "user1@test.local")
+  await assignment.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible({
     timeout: 20_000,
@@ -86,7 +94,9 @@ test("expanded task rows keep the expenses table aligned", async ({
   expect(taskCellAlign.every((value) => value === "center")).toBe(true)
 
   // Task dates use the tasks tab's locale-aware, date-only format.
-  await expect(expenseRow.getByRole("cell").nth(3)).toContainText("nov")
+  await expect(expenseRow.getByRole("cell").nth(3)).toContainText(
+    TODAY_SHORT_MONTH
+  )
   await expect(expenseRow.getByRole("cell").nth(3)).not.toContainText("2026-")
   await expect(expenseRow.getByRole("cell").nth(0)).toContainText("1 cerrada")
 
@@ -137,7 +147,7 @@ test("expanded task rows keep the expenses table aligned", async ({
     commentCell.getByRole("textbox", { name: "Comentarios" })
   ).toHaveAttribute("placeholder", "Comentarios")
   await expect(cells.nth(1)).toContainText("Completado")
-  await expect(cells.nth(4)).toContainText("nov")
+  await expect(cells.nth(4)).toContainText(TODAY_SHORT_MONTH)
   await expect(cells.nth(4)).not.toContainText(":")
 
   // The cost input is 20px wider than the old 96px w-24.

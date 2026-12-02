@@ -1,0 +1,62 @@
+"use client"
+
+import type { TaskStatus } from "@/actions/tasks/schemas"
+import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
+import { useProjectTasksActions } from "@/stores/project-tasks/use-project-tasks-actions"
+import { useProjectTasksState } from "@/stores/project-tasks/use-project-tasks-state"
+import { usePathname, useRouter } from "next/navigation"
+import { useCallback, useEffect } from "react"
+import { TaskDetailPanel } from "./task-detail-panel"
+
+interface TaskDetailRouteProps {
+  taskId: string
+}
+
+/**
+ * The route-driven task detail, shared by the full route page (direct
+ * load and reload) and the intercepted `@modal` slot (soft navigation).
+ * The route is the only selection state: the task is looked up in the
+ * shared store by id, and an id that no longer resolves — an unknown deep
+ * link or a task deleted while the detail was open — redirects to the
+ * project root with `replace` so back never returns to the dead URL.
+ *
+ * Next keeps a parallel slot's last content on soft navigation, so after
+ * closing (a push to the project root) this component can stay mounted in
+ * the slot while the URL no longer names its task. Deriving visibility
+ * from the live pathname makes that stale mount render nothing instead of
+ * leaving an orphaned panel over the index.
+ */
+export function TaskDetailRoute({ taskId }: TaskDetailRouteProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const { projectId } = useProjectContextState()
+  const { tasks } = useProjectTasksState()
+  const { updateAssignmentStatus } = useProjectTasksActions()
+  const task = tasks.find((item) => item.id === taskId)
+  const projectHref = `/app/proyectos/${projectId}`
+  const isActive = pathname === `${projectHref}/tasks/${taskId}`
+
+  useEffect(() => {
+    if (isActive && !task) router.replace(projectHref)
+  }, [isActive, task, router, projectHref])
+
+  const closeDetail = useCallback(() => {
+    router.push(projectHref)
+  }, [router, projectHref])
+
+  const handleStatusChange = useCallback(
+    (changedTaskId: string, assignmentId: string, status: TaskStatus) =>
+      updateAssignmentStatus(projectId, changedTaskId, assignmentId, status),
+    [projectId, updateAssignmentStatus]
+  )
+
+  if (!isActive || !task) return null
+
+  return (
+    <TaskDetailPanel
+      task={task}
+      onClose={closeDetail}
+      onStatusChange={handleStatusChange}
+    />
+  )
+}
