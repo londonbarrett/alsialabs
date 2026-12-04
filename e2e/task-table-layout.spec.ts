@@ -112,6 +112,7 @@ test("opening the task route does not reflow the tasks table", async ({
   // labels: blocking the assignment keeps the task "1 abierta".
   await assignment.getByRole("combobox").click()
   await page.getByRole("option", { name: "Bloqueado" }).click()
+  await assignment.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Estado actualizado").first()).toBeVisible()
 
   await closeTaskDetail(page, detail)

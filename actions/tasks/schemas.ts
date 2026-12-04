@@ -292,11 +292,17 @@ export const UnarchiveTaskResultSchema = z.object({
 
 export const HISTORY_PAGE_SIZE = 10
 
+/** Page size of the task detail's assignment list (open and closed together). */
+export const DETAIL_PAGE_SIZE = 20
+
 export const TaskAssignmentHistorySchema = z.object({
   projectId: z.uuid(),
   taskId: z.uuid(),
   limit: z.number().int().min(1).max(50),
   offset: z.number().int().min(0),
+  // The detail list pages every status; the table/expenses history pages
+  // closed rows only. Default keeps those callers unchanged.
+  includeOpen: z.boolean().optional().default(false),
 })
 
 export const TaskAssignmentHistoryResultSchema = z.object({

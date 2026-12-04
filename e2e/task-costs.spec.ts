@@ -146,6 +146,7 @@ test("total cost shows on the task row and in both My Tasks tabs", async ({
   const collaborator = assignmentItem(detail, "user2@test.local")
   await collaborator.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await collaborator.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible()
   // Close the panel to read the index: the modal sheet takes the table out
   // of the accessibility tree. The owner's task row now counts the one

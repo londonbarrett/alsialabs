@@ -2651,6 +2651,45 @@ describe("getTaskAssignmentHistory", () => {
     expect(historyCall?.params).toContain(TASK_ID)
     expect(historyCall?.params).toContain(PROJECT_ID)
   })
+
+  it("pages open and closed rows by date when includeOpen is set", async () => {
+    grantAccess("owner")
+    const before = state.mock.calls.length
+    state.mock.onSelect(schema.taskAssignmentDetailView).respond(
+      Array.from({ length: 21 }, (_, i) =>
+        makeAssignmentRow({
+          assignmentId: `d${i}`,
+          status: i % 3 === 0 ? "todo" : "done",
+          startDate: at(
+            `2026-11-${String(30 - (i % 20)).padStart(2, "0")}`,
+            "09:00:00"
+          ),
+        })
+      )
+    )
+    const result = await getTaskAssignmentHistory({
+      projectId: PROJECT_ID,
+      taskId: TASK_ID,
+      limit: 20,
+      offset: 0,
+      includeOpen: true,
+    })
+    expect(result.data?.assignments).toHaveLength(20)
+    expect(result.data?.hasMore).toBe(true)
+    expect(result.data?.assignments.some((row) => row.status === "todo")).toBe(
+      true
+    )
+    const historyCall = state.mock.calls
+      .slice(before)
+      .find(
+        (c) =>
+          c.sql.includes('from "task_assignment_detail"') &&
+          c.sql.includes("order by")
+      )
+    expect(historyCall?.sql).toContain("start_date")
+    expect(historyCall?.sql).toContain("nulls last")
+    expect(historyCall?.sql).not.toContain("'done'")
+  })
 })
 
 describe("spawnEligibleAssignments", () => {

@@ -23,15 +23,17 @@ test("completing a repeating occurrence spawns the next one", async ({
   const assignee = assignmentItem(detail, "user2@test.local")
   await assignee.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await assignee.getByRole("button", { name: "Guardar" }).click()
   // The row flips optimistically; the toast only lands once the action has
   // committed the completion AND spawned the next occurrence.
   await expect(page.getByText("Siguiente ocurrencia creada")).toBeVisible()
-  // The task stays under Open: the closed occurrence is absorbed into
-  // the history section beside the fresh open one, which holds the only
-  // status select.
+  // The task stays under Open: the closed occurrence joins the other
+  // closed rows in the detail's first page, beside the fresh open one,
+  // which holds the only status select.
   const occurrenceRows = assignmentItem(detail, "user2@test.local")
-  await expect(occurrenceRows).toHaveCount(2)
+  expect(await occurrenceRows.count()).toBeGreaterThanOrEqual(2)
   await expect(occurrenceRows.getByRole("combobox")).toHaveCount(1)
+  await expect(occurrenceRows.filter({ hasText: "Completado" }).first()).toBeVisible()
 
   // The assignee: the closed occurrence is in Past, the fresh one in Active.
   await signInAs("user2")

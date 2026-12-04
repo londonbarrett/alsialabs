@@ -35,6 +35,7 @@ test("compare task row heights across tabs", async ({ page, signInAs }) => {
   const assignment = assignmentItem(detail, "user1@test.local")
   await assignment.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await assignment.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible()
   await closeTaskDetail(page, detail)
   await page.reload()

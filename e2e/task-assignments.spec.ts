@@ -163,6 +163,7 @@ test("a collaborator's assignment moves from active to past, read-only", async (
   await expect(assigneeRow.getByText("user2@test.local")).toBeVisible()
   await assigneeRow.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await assigneeRow.getByRole("button", { name: "Guardar" }).click()
   // Optimistic UI flips immediately; the toast waits for the server commit.
   await expect(page.getByText("Estado actualizado")).toBeVisible()
 

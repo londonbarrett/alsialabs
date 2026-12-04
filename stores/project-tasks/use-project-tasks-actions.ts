@@ -84,13 +84,15 @@ export function useProjectTasksActions() {
       projectId: string,
       taskId: string,
       offset: number,
-      limit: number = HISTORY_PAGE_SIZE
+      limit: number = HISTORY_PAGE_SIZE,
+      includeOpen = false
     ): Promise<TaskAssignmentHistoryDTO | null> => {
       const result = await executeHistory({
         projectId,
         taskId,
         limit,
         offset,
+        includeOpen,
       })
       return result.data ?? null
     },

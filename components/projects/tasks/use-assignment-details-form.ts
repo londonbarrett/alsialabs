@@ -1,5 +1,6 @@
 "use client"
 
+import type { TaskStatus } from "@/actions/tasks/schemas"
 import { useProjectTasksActions } from "@/stores/project-tasks/use-project-tasks-actions"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
@@ -7,6 +8,7 @@ import { useForm, useWatch } from "react-hook-form"
 interface AssignmentDetailsValues {
   cost: string
   comment: string
+  status: TaskStatus
 }
 
 /** Values the row has agreed are saved, used to gate prop adoption. */
@@ -31,7 +33,11 @@ function sameCost(a: string, b: string): boolean {
 }
 
 function sameBaseline(a: AcceptedBaseline, b: AcceptedBaseline): boolean {
-  return sameCost(a.cost, b.cost) && a.comment === b.comment
+  return (
+    sameCost(a.cost, b.cost) &&
+    a.comment === b.comment &&
+    a.status === b.status
+  )
 }
 
 export interface UseAssignmentDetailsFormParams {
@@ -40,21 +46,25 @@ export interface UseAssignmentDetailsFormParams {
   assignmentId: string
   cost: string
   comment: string | null
+  status: TaskStatus
   terminal: boolean
 }
 
 interface UseAssignmentDetailsFormResult {
   values: AssignmentDetailsValues
-  setField(name: "cost" | "comment", value: string): void
+  setField(name: "cost" | "comment" | "status", value: string): void
   isDirty: boolean
   isSubmitting: boolean
-  save(): Promise<void>
+  save(): Promise<boolean>
+  cancel(): void
 }
 
 /**
- * Owns the draft cost/note for one assignment row. The form is intentionally
- * not a `<form>` element: the fields live inside a table cell alongside other
- * row cells, so the caller wires the button to `save()` instead of a submit event.
+ * Owns the draft status, cost and note for one assignment row. One Save
+ * commits whichever fields changed: status through the status action (so
+ * the repeat cascade stays server-side), then cost and note through the
+ * details action — in that order, so a closing row's cost delta is computed
+ * from the value it will have once it is terminal.
  *
  * Server props are adopted only while the draft is clean and idle. `run()`
  * pends optimistically, so the row can re-render with the typed values before
@@ -70,9 +80,11 @@ export function useAssignmentDetailsForm({
   assignmentId,
   cost,
   comment,
+  status,
   terminal,
 }: UseAssignmentDetailsFormParams): UseAssignmentDetailsFormResult {
-  const { updateAssignment } = useProjectTasksActions()
+  const { updateAssignment, updateAssignmentStatus } =
+    useProjectTasksActions()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const {
     control,
@@ -81,13 +93,14 @@ export function useAssignmentDetailsForm({
     reset,
     formState: { isDirty },
   } = useForm<AssignmentDetailsValues>({
-    defaultValues: { cost, comment: comment ?? "" },
+    defaultValues: { cost, comment: comment ?? "", status },
   })
   const values = useWatch({ control }) as AssignmentDetailsValues
 
   const acceptedRef = useRef<AcceptedBaseline>({
     cost,
     comment: comment ?? "",
+    status,
   })
   // Set on success when the row's props have not advanced yet; cleared once
   // they reach the saved values. While set, no prop may overwrite the form.
@@ -98,7 +111,7 @@ export function useAssignmentDetailsForm({
     // draft stays dirty, so reverted props must never be adopted here.
     if (isDirty || isSubmitting) return
 
-    const incoming = { cost, comment: comment ?? "" }
+    const incoming = { cost, comment: comment ?? "", status }
     if (awaitingPropsRef.current) {
       // The row has caught up to the values we saved; normal adoption resumes.
       if (sameBaseline(incoming, acceptedRef.current)) {
@@ -109,42 +122,65 @@ export function useAssignmentDetailsForm({
     if (sameBaseline(incoming, acceptedRef.current)) return
     acceptedRef.current = incoming
     reset(incoming)
-  }, [cost, comment, isDirty, isSubmitting, reset])
+  }, [cost, comment, status, isDirty, isSubmitting, reset])
 
   const setField = useCallback(
-    (name: "cost" | "comment", value: string) => {
+    (
+      name: keyof AssignmentDetailsValues,
+      value: AssignmentDetailsValues[keyof AssignmentDetailsValues]
+    ) => {
       setValue(name, value, { shouldDirty: true })
     },
     [setValue]
   )
 
-  // An async event handler rather than `handleSubmit`: the inputs live inside
-  // a table cell, and the local state drives the button's spinner.
-  const save = useCallback(async () => {
-    if (isSubmitting) return
+  const cancel = useCallback(() => {
+    awaitingPropsRef.current = false
+    reset(acceptedRef.current)
+  }, [reset])
+
+  // One explicit Save for the draft: status first (it may spawn a
+  // successor), then the two text fields. An unchanged field is left alone.
+  const save = useCallback(async (): Promise<boolean> => {
+    if (isSubmitting) return false
     setIsSubmitting(true)
     try {
       const submitted = getValues()
-      const result = await updateAssignment(
-        projectId,
-        taskId,
-        assignmentId,
-        submitted.cost,
-        submitted.comment,
-        cost,
-        terminal
-      )
-      if (result.success) {
-        // A store-backed row pends the submitted values into its props before
-        // this resolves; a fetched history row does not. Only the latter needs
-        // to wait for props to catch up before adopting again.
-        awaitingPropsRef.current = sameBaseline(
-          { cost, comment: comment ?? "" },
-          acceptedRef.current
+      const statusChanged = submitted.status !== status
+      const detailsChanged =
+        !sameCost(submitted.cost, cost) ||
+        submitted.comment !== (comment ?? "")
+
+      if (statusChanged) {
+        await updateAssignmentStatus(
+          projectId,
+          taskId,
+          assignmentId,
+          submitted.status
         )
-        acceptedRef.current = { ...submitted }
-        reset(submitted)
       }
+      if (detailsChanged) {
+        const result = await updateAssignment(
+          projectId,
+          taskId,
+          assignmentId,
+          submitted.cost,
+          submitted.comment,
+          cost,
+          terminal
+        )
+        if (!result.success) return false
+      }
+
+      // The props captured here are pre-save. If they still equal the old
+      // baseline, hold them back until they advance to the saved values.
+      awaitingPropsRef.current = sameBaseline(
+        { cost, comment: comment ?? "", status },
+        acceptedRef.current
+      )
+      acceptedRef.current = { ...submitted }
+      reset(submitted)
+      return true
     } finally {
       setIsSubmitting(false)
     }
@@ -152,14 +188,16 @@ export function useAssignmentDetailsForm({
     isSubmitting,
     getValues,
     updateAssignment,
+    updateAssignmentStatus,
     projectId,
     taskId,
     assignmentId,
     cost,
     comment,
+    status,
     terminal,
     reset,
   ])
 
-  return { values, setField, isDirty, isSubmitting, save }
+  return { values, setField, isDirty, isSubmitting, save, cancel }
 }

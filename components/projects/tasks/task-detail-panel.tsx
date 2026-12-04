@@ -42,14 +42,14 @@ export function TaskDetailPanel({
         side={isMobile ? "bottom" : "right"}
         className={
           isMobile
-            ? "max-h-[85vh] overflow-y-auto rounded-t-xl"
+            ? "max-h-[85vh] overflow-y-auto gap-2 rounded-t-xl"
             : // The Sheet's own right-side classes carry the
               // `data-[side=right]:` prefix, and that base class wins the
               // cascade over a plain `sm:max-w-*`. Repeating the prefix
               // makes both a tailwind-merge conflict — the caller's width
               // is the later class, so it is the one that survives — and
               // keeps the override scoped to the right-side sheet.
-              "data-[side=right]:sm:max-w-md data-[side=right]:lg:max-w-lg overflow-y-auto"
+              "data-[side=right]:sm:max-w-md data-[side=right]:lg:max-w-lg overflow-y-auto gap-2"
         }
       >
         <TaskDetailContent task={task} onStatusChange={onStatusChange} />

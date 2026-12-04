@@ -102,8 +102,9 @@ export function assignmentItem(detail: Locator, email: string): Locator {
 
 /**
  * The occurrence line of an assignment row: its own due date, date-only
- * for all-day work. It is the row's single direct span child.
+ * for all-day work. The date shares a row with the closed cost, so find it
+ * by its label rather than by DOM position.
  */
 export function assignmentOccurrence(assignment: Locator): Locator {
-  return assignment.locator(":scope > span")
+  return assignment.getByLabel("Fecha de vencimiento")
 }

@@ -83,6 +83,7 @@ test("a task with several assignees shows counts, stack, and per-person rows", a
   // Load More control.
   await collaboratorRow.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await collaboratorRow.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible()
   await expect(collaboratorRow).toContainText("Completado")
   await expect(collaboratorRow.getByRole("combobox")).toHaveCount(0)
@@ -105,6 +106,7 @@ test("a task with several assignees shows counts, stack, and per-person rows", a
   // left to edit.
   await user1Row.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await user1Row.getByRole("button", { name: "Guardar" }).click()
   await expect(user1Row).toContainText("Completado")
   await expect(user1Row.getByRole("combobox")).toHaveCount(0)
   await closeTaskDetail(page, detail)

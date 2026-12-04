@@ -496,6 +496,7 @@ test.describe("the task detail", () => {
 
     await assignment.getByRole("combobox").click()
     await page.getByRole("option", { name: "En progreso" }).click()
+    await assignment.getByRole("button", { name: "Guardar" }).click()
 
     await expect(assignment.getByRole("combobox")).toContainText(
       "En progreso"
@@ -557,6 +558,7 @@ test.describe("the task detail", () => {
 
     await assignment.getByRole("combobox").click()
     await page.getByRole("option", { name: "Completado" }).click()
+    await assignment.getByRole("button", { name: "Guardar" }).click()
 
     // A closed row is history: a badge and an explicit reopen, never a
     // status select.
@@ -567,13 +569,12 @@ test.describe("the task detail", () => {
     ).toBeVisible()
   })
 
-  test("a repeating task's detail paginates closed history with a Cargar más button", async ({
+  test("a repeating task's detail lists open and closed occurrences together", async ({
     page,
     signInAs,
   }) => {
-    // 11 closes (each a status write + successor spawn) and a paginated
-    // fetch: the shared dev server compiles routes on demand, so give
-    // the whole flow room.
+    // 11 closes (each a status write + successor spawn): the shared dev
+    // server compiles routes on demand, so give the whole flow room.
     test.setTimeout(180_000)
     const name = taskName("repeat history")
     await signInAs("user1")
@@ -595,31 +596,23 @@ test.describe("the task detail", () => {
       await open.evaluate((el) => el.scrollIntoView({ block: "center" }))
       await open.getByRole("combobox").click()
       await page.getByRole("option", { name: "Completado" }).click()
+      await open.getByRole("button", { name: "Guardar" }).click()
       await expect(open).toHaveCount(0)
       await expect(open).toHaveCount(1, { timeout: 20_000 })
     }
 
-    // After 11 closes the detail's history section owns all closed rows.
-    // HISTORY_PAGE_SIZE is 10, so 11 closed rows mean "Cargar más" must
-    // still be present after the first page.
-    const loadMore = detail.getByRole("button", { name: "Cargar más" })
-    await expect(loadMore).toBeVisible({ timeout: 20_000 })
+    // The detail loads the newest 20 assignments in one page, so all 11
+    // closed rows and the open successor fit without a "Cargar más".
+    await expect(
+      detail.getByRole("button", { name: "Cargar más" })
+    ).toHaveCount(0, { timeout: 20_000 })
 
-    // The detail's closed list items carry a terminal badge (the row's
-    // status label) — at least one must be visible to prove the section
-    // rendered closed history.
+    // Closed rows sit below the open one and carry a terminal badge.
     const closedItems = detail.getByRole("listitem").filter({
       has: page.getByText("Completado"),
     })
     await expect(closedItems).toHaveCount(11, { timeout: 10_000 })
-
-    // Click "Cargar más" to prove the pagination works. The absorption
-    // logic already displayed all 11 rows from the render cycle, so the
-    // fetch doesn't add new ones, but the button must disappear once all
-    // pages are fetched.
-    await loadMore.click()
-    await loadMore.click()
-    await expect(loadMore).toHaveCount(0, { timeout: 10_000 })
+    await expect(person).toHaveCount(12, { timeout: 10_000 })
   })
 })
 

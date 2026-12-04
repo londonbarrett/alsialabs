@@ -320,6 +320,7 @@
       "stepScheduling": "Scheduling",
       "openCount": "{count, plural, one {# open} other {# open}}",
       "closedCount": "{count, plural, one {# closed} other {# closed}}",
+      "assignments": "Assignments",
       "assignmentsToggle": "Assignee details",
       "showAssignments": "Show assignments",
       "collapseAssignments": "Collapse assignments",

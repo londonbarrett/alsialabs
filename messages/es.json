@@ -320,6 +320,7 @@
       "stepScheduling": "Programación",
       "openCount": "{count, plural, one {# abierta} other {# abiertas}}",
       "closedCount": "{count, plural, one {# cerrada} other {# cerradas}}",
+      "assignments": "Asignaciones",
       "assignmentsToggle": "Detalles de asignados",
       "showAssignments": "Mostrar asignaciones",
       "collapseAssignments": "Ocultar asignaciones",

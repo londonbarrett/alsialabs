@@ -1,5 +1,6 @@
 "use client"
 
+import type { TaskStatus } from "@/actions/tasks/schemas"
 import { Money } from "@/components/common/money"
 import { MoneyInput } from "@/components/common/money-input"
 import { Button } from "@/components/ui/button"
@@ -17,6 +18,7 @@ interface AssignmentDetailsCellsProps {
   assignmentId: string
   cost: string
   comment: string | null
+  status: TaskStatus
   terminal: boolean
   canEdit: boolean
   /** Columns the comment cell spans after the cost column. */
@@ -33,6 +35,7 @@ export function AssignmentDetailsCells({
   assignmentId,
   cost,
   comment,
+  status,
   terminal,
   canEdit,
   commentColSpan = 1,
@@ -46,6 +49,7 @@ export function AssignmentDetailsCells({
       assignmentId,
       cost,
       comment,
+      status,
       terminal,
     })
 
