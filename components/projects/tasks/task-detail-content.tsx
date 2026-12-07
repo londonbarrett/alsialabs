@@ -1,12 +1,14 @@
 "use client"
 
 import type {
+  TaskAssignmentHistoryDTO,
   TaskStatus,
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
 import { Money } from "@/components/common/money"
 import { Badge } from "@/components/ui/badge"
 import { SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Spinner } from "@/components/ui/spinner"
 import { isOpenAssignment } from "@/lib/tasks/filter"
 import {
   assigneeIdentities,
@@ -24,12 +26,14 @@ import {
   Wallet,
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
-import { TaskAssignmentList } from "./task-assignment-list"
+import { Suspense } from "react"
+import { AssignmentPageLoader } from "./assignment-page-loader"
 import { TaskAssigneeStack } from "./task-assignee-stack"
 import { taskPriorityColors } from "./task-priority-select"
 
 interface TaskDetailContentProps {
   task: TaskWithAssignmentsDTO
+  assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
   onStatusChange: (
     taskId: string,
     assignmentId: string,
@@ -46,6 +50,7 @@ interface TaskDetailContentProps {
  */
 export function TaskDetailContent({
   task,
+  assignmentPagePromise,
   onStatusChange,
 }: TaskDetailContentProps) {
   const t = useTranslations()
@@ -183,7 +188,20 @@ export function TaskDetailContent({
         </div>
       </SheetHeader>
       <div className="min-h-0 overflow-y-auto px-4 pt-1 pb-4">
-        <TaskAssignmentList task={task} onStatusChange={onStatusChange} />
+        <Suspense
+          fallback={
+            <div className="flex min-h-24 items-center justify-center">
+              <Spinner className="size-5" />
+              <span className="sr-only">{t("common.loading")}</span>
+            </div>
+          }
+        >
+          <AssignmentPageLoader
+            task={task}
+            assignmentPagePromise={assignmentPagePromise}
+            onStatusChange={onStatusChange}
+          />
+        </Suspense>
       </div>
     </>
   )

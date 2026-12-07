@@ -205,9 +205,11 @@ export function TasksCard() {
             <ListTodo className="h-4 w-4" />
             {t("common.tasks")}
           </span>
-          <div className="flex w-full justify-center md:w-auto md:justify-start">
-            <TasksFilter value={filter} onChange={setFilter} />
-          </div>
+          {tasks.length > 0 && (
+            <div className="flex w-full justify-center md:w-auto md:justify-start">
+              <TasksFilter value={filter} onChange={setFilter} />
+            </div>
+          )}
           {canEdit && (
             <Button
               onClick={openNew}
@@ -227,11 +229,22 @@ export function TasksCard() {
          * text-based locators.
          */}
         {visibleTasks.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            {filter === "archived"
-              ? t("projects.tasks.noArchived")
-              : t("projects.tasks.noTasks")}
-          </p>
+          <div
+            data-slot="tasks-empty"
+            className="flex flex-1 flex-col items-center gap-3 pt-8 text-center"
+          >
+            <p className="text-sm text-muted-foreground">
+              {filter === "archived"
+                ? t("projects.tasks.noArchived")
+                : t("projects.tasks.noTasks")}
+            </p>
+            {canEdit && (
+              <Button onClick={openNew} size="sm">
+                <Plus data-icon="inline-start" />
+                {t("projects.tasks.addTask")}
+              </Button>
+            )}
+          </div>
         )}
         <TasksCardDesktop
           tasks={tasks}

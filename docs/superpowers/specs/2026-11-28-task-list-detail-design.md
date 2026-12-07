@@ -100,6 +100,9 @@ tab still uses them. Do not delete `TasksTable` or those row components.
   state. Its title is plain text and a row `onClick` navigates to the task
   route. `TaskOpenAssignmentRows` was deleted; `TaskClosedAssignmentRows` and
   `TaskHistoryPanel` remain because Expenses still uses them.
+- `TasksCardDesktop` renders only the active filter view. The old React
+  `<Activity>` boundaries are gone: there is no per-view local state to
+  preserve, and the filter state stays in `TasksCard`.
 - Row actions (edit, delete, comments, archive) stay in `ActionMenu`.
 - `columnCount`, `assignmentColumnCount` and the expansion-related props are
   removed from the table's call site.
@@ -111,8 +114,15 @@ tab still uses them. Do not delete `TasksTable` or those row components.
   stays outside the link.
 - There is no `aria-label` selection button and no `aria-current` on a
   button; the link is the focusable element for opening the task.
+- The empty state fills the card to the bottom of the viewport (the tasks
+  tab drops the mobile bottom padding) and centres its message with an Add
+  Task button beneath it, with the message/button pair aligned to the top
+  of the empty area. The Open/Archived filter, the floating button and its label
+  are hidden when the project has no tasks at all; they belong to the
+  populated list only.
 - Mobile presentation details established earlier remain: no card chrome,
-  title hidden, centred filter, 56px floating add button, priority badge
+  title hidden, centred filter, 56px floating add button (with its label
+  beside it when the list is empty), priority badge
   (no dropdown), badge row order assignees → overdue → priority →
   recurrence, summary row order date → status → total cost with icons, and
   the action menu positioned at the top-right of the row.
@@ -128,7 +138,14 @@ tab still uses them. Do not delete `TasksTable` or those row components.
   `Sheet` primitive; the desktop width override uses
   `data-[side=right]:sm:max-w-md data-[side=right]:lg:max-w-lg`.
 - Closing navigates to the project root. Browser back returns to the list
-  because the detail was a real navigation.
+  because the detail was a real navigation. Scroll locking stays in the
+  shared `Sheet` primitive: Base UI's modal dialog locks whichever element
+  is the viewport scroller (`html` here) and restores it on close, so the
+  panels do not add their own hook. A CSS rule in `app/globals.css` hides
+  the `html` scrollbar while a sheet popup is open (`data-open`), without
+  touching the primitive's lock or reserved gutter; Tailwind's
+  `no-scrollbar` utility only hides an element's own scrollbar and is not
+  a scroll lock.
 - `TaskDetailContent`'s header reuses the `task-list-item.tsx` markup:
   the name, the `task-summary-row` (due date → status → total cost) and the
   `task-badge-row` (assignees → overdue → priority → recurrence). That
@@ -142,20 +159,41 @@ tab still uses them. Do not delete `TasksTable` or those row components.
   It lives in the non-scrolling `SheetHeader`, after the three header rows,
   so only the list scrolls; the scroll container's top padding preserves
   the gap below the title.
+- Both detail route pages call `loadTaskAssignmentPage` on the server with
+  the route's project and task ids. It runs `getTaskAssignmentHistory` with
+  `includeOpen: true`, `limit: DETAIL_PAGE_SIZE` (20) and offset 0. The
+  pages do **not** await it: the promise is passed through
+  `TaskDetailRoute` → `TaskDetailPanel` → `TaskDetailContent`, where
+  `AssignmentPageLoader` unwraps it with `use()` inside a `Suspense`
+  boundary. The sheet therefore opens immediately with a spinner in the
+  list area while the query streams. The shared `(tasks)` layout
+  deliberately does **not** fetch this page: that would load 20
+  assignments for every task in the project index.
 - `TaskAssignmentList` delegates every task to one list-based pager
   (`TaskDetailHistorySection`) rather than splitting repeating and
-  non-repeating presentations. It fetches `DETAIL_PAGE_SIZE` (20) rows with
-  `getTaskAssignmentHistory({ includeOpen: true })`, ordered by
-  `start_date DESC NULLS LAST`. Store rows overlay fetched rows by id so
-  optimistic status changes and just-created occurrences show immediately;
-  dedupe and stale-response discard are retained. "Cargar más" first
-  reveals already-loaded rows, then fetches the next page.
+  non-repeating presentations. The pager seeds its state from that server
+  page and skips its mount fetch; only a membership change re-fetches from
+  offset 0. "Cargar más" fetches the next server page whenever one exists
+  and then widens the visible window; revealing an already-loaded extra
+  row never consumes a click on its own. Store rows overlay seeded/fetched
+  rows by id so optimistic status changes and
+  just-created occurrences show immediately; dedupe and stale-response
+  discard are retained. On a close, absorption **replaces** the seeded open
+  copy with the store's terminal row before the spawn commit drops it — a
+  later server reseed no longer shows a stale open form for a row that was
+  just completed. `TaskDetailPanel` is keyed by `taskId` so switching tasks
+  resets the pager's server seed.
 - `getTaskAssignmentHistory` defaults `includeOpen` to false so the desktop
-  table and Expenses history keep their 10-row, terminal-only pages.
+  table and Expenses history keep their 10-row, terminal-only pages. The
+  detail route opts in explicitly through `loadTaskAssignmentPage`.
 - The header stacks its name, summary, badge and title rows with `gap-3`;
   the sheet itself uses `gap-2` between the fixed header and the scroll
   container, whose `pt-1` preserves the title-to-list spacing. The closed
   row's Reopen/Edit controls are right-aligned in that row's last line.
+- `AssignmentDetailsForm` owns the inline form presentation and its handlers;
+  `TaskAssignmentRow` only chooses between the `open` and `closed` variants
+  and owns the edit-session id. The form's values and mutations come from
+  the colocated `useAssignmentDetailsForm` hook.
 - An open assignment renders its status, cost and comment as one labelled
   form below the email: each `Field` has a visible `FieldLabel` tied by id
   to a full-width control, and Save is a full-width submit button. One Save
@@ -181,10 +219,19 @@ tab still uses them. Do not delete `TasksTable` or those row components.
 - Unit tests for the removed selection helpers are removed; helpers that
   remain keep their tests.
 - Unit coverage for the detail header's copied slots (and the absence of
-  an action menu), the pager's 20-row/open-first/date-desc order, the
-  `includeOpen` history query, the open row's labelled form, the closed
-  row's badge plus Edit/Cancel flow, and the single-submit status/details
-  save with baseline restore on cancel.
+  an action menu), the pager's 20-row/open-first/date-desc order and its
+  server-seeded mount (no client fetch), the `includeOpen` history query,
+  the pending server page's spinner fallback, the open row's labelled form,
+  the closed row's badge plus Edit/Cancel
+  flow, and the single-submit status/details save with baseline restore on
+  cancel. An edit-session generation keeps a save that resolves after a new
+  Edit click from closing or resetting the new form. Submit closes the form
+  and applies the typed cost/comment immediately, before the request
+  settles; a failed save restores the previous fields and a stale result
+  never resets a newer session. This also makes closed rows that the store
+  does not hold update instantly instead of needing a reload. Saved
+  cost/comment overrides are reapplied to every fetched page so a
+  membership-change refetch cannot replace them with a stale page.
 - E2E status changes go through the row's Save button; the My Tasks table
   keeps its immediate status select.
 

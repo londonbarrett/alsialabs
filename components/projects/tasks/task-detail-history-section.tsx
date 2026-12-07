@@ -3,6 +3,7 @@
 import {
   DETAIL_PAGE_SIZE,
   type TaskAssignmentDTO,
+  type TaskAssignmentHistoryDTO,
   type TaskStatus,
   type TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
@@ -17,6 +18,8 @@ import { TaskAssignmentRow } from "./task-assignment-row"
 
 interface TaskDetailHistorySectionProps {
   task: TaskWithAssignmentsDTO
+  /** First page, loaded by the detail route's server component. */
+  assignmentPage: TaskAssignmentHistoryDTO
   /** Sorted ids of the store's rows; a membership change restarts paging. */
   historySignature: string
   onStatusChange: (
@@ -40,28 +43,51 @@ function byDateDesc(a: TaskAssignmentDTO, b: TaskAssignmentDTO): number {
 }
 
 /**
- * The task detail's assignment list: the most recent 20 rows (open and
- * closed) arrive in one page, with "Cargar más" walking back through older
- * pages. Open rows are pinned to the top; every other row follows by
- * occurrence date, newest first. Store rows win by id so optimistic status
- * changes show immediately, and a page whose membership changed while in
- * flight is discarded.
+ * The task detail's assignment list: the first 20 rows (open and closed)
+ * arrive pre-loaded from the route's server component, with "Cargar más"
+ * walking back through older pages. Open rows are pinned to the top; every
+ * other row follows by occurrence date, newest first. Store rows win by id
+ * so optimistic status changes show immediately, and a page whose
+ * membership changed while in flight is discarded.
  */
 export function TaskDetailHistorySection({
   task,
+  assignmentPage,
   historySignature,
   onStatusChange,
 }: TaskDetailHistorySectionProps) {
   const t = useTranslations()
   const { projectId } = useProjectContextState()
   const { loadAssignmentHistory } = useProjectTasksActions()
-  const [displayed, setDisplayed] = useState<TaskAssignmentDTO[]>([])
+  const [displayed, setDisplayed] = useState<TaskAssignmentDTO[]>(
+    () => assignmentPage.assignments
+  )
   const [visibleCount, setVisibleCount] = useState(DETAIL_PAGE_SIZE)
-  const [fetchedCount, setFetchedCount] = useState(0)
-  const [hasMore, setHasMore] = useState(true)
+  const [fetchedCount, setFetchedCount] = useState(DETAIL_PAGE_SIZE)
+  const [hasMore, setHasMore] = useState(assignmentPage.hasMore)
   const [loading, setLoading] = useState(false)
   const [seenSignature, setSeenSignature] = useState(historySignature)
   const signatureRef = useRef(historySignature)
+  // Saved cost/note for rows whose store copy may lag or be absent. A
+  // refetch must never replace them with a page fetched before the save.
+  const savedOverridesRef = useRef<
+    Map<string, Pick<TaskAssignmentDTO, "cost" | "comment">>
+  >(new Map())
+  const withSaved = useCallback((rows: TaskAssignmentDTO[]) => {
+    const overrides = savedOverridesRef.current
+    return rows.map((row) => {
+      const saved = overrides.get(row.id)
+      return saved ? { ...row, ...saved } : row
+    })
+  }, [])
+
+  // Ids already copied out of the store into displayed on a close.
+  const [absorbedIds, setAbsorbedIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
+  // The route already did this fetch. Only a later membership change should
+  // re-fetch from offset 0.
+  const seededRef = useRef(true)
   const [prevOpenIds, setPrevOpenIds] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -95,7 +121,10 @@ export function TaskDetailHistorySection({
         if (!page) return
         setDisplayed((prev) => {
           const seen = new Set(prev.map((row) => row.id))
-          return [...prev, ...page.assignments.filter((row) => !seen.has(row.id))]
+          return [
+            ...prev,
+            ...withSaved(page.assignments).filter((row) => !seen.has(row.id)),
+          ]
         })
         setFetchedCount(offset + DETAIL_PAGE_SIZE)
         setHasMore(page.hasMore)
@@ -103,13 +132,18 @@ export function TaskDetailHistorySection({
         return
       }
     },
-    [loadAssignmentHistory, projectId, task.id]
+    [loadAssignmentHistory, projectId, task.id, withSaved]
   )
 
-  // First page on open (and after a membership change). setState only in
-  // the async continuation, after the await, so the effect body itself
-  // never writes state synchronously.
+  // The first page comes from the server. Skip the mount fetch; only a
+  // later membership change re-fetches from offset 0. setState only in the
+  // async continuation, after the await, so the effect body itself never
+  // writes state synchronously.
   useEffect(() => {
+    if (seededRef.current) {
+      seededRef.current = false
+      return
+    }
     const startSignature = signatureRef.current
     let cancelled = false
     void (async () => {
@@ -124,7 +158,7 @@ export function TaskDetailHistorySection({
         if (cancelled || signatureRef.current !== startSignature || !page) {
           return
         }
-        setDisplayed(page.assignments)
+        setDisplayed(withSaved(page.assignments))
         setFetchedCount(DETAIL_PAGE_SIZE)
         setHasMore(page.hasMore)
       } catch {
@@ -134,24 +168,29 @@ export function TaskDetailHistorySection({
     return () => {
       cancelled = true
     }
-  }, [loadAssignmentHistory, projectId, task.id, historySignature])
+  }, [loadAssignmentHistory, projectId, task.id, historySignature, withSaved])
 
   // Open→terminal absorption: a row that was open last render and is
-  // terminal in the store now is copied into displayed before the spawn
-  // commit drops it from the store. A failed or still-in-flight history
-  // fetch must not hide the row the user just closed.
+  // terminal in the store now replaces its older copy in displayed (the
+  // server seed still holds it as open) before the spawn commit drops it
+  // from the store. A failed or still-in-flight history fetch must not
+  // hide the row the user just closed.
   const storeOpenIds = task.assignments
     .filter(isOpenAssignment)
     .map((row) => row.id)
-  const displayedIds = new Set(displayed.map((row) => row.id))
   const freshlyClosed = task.assignments.filter(
-    (row) =>
-      !isOpenAssignment(row) &&
-      prevOpenIds.has(row.id) &&
-      !displayedIds.has(row.id)
+    (row) => !isOpenAssignment(row) && prevOpenIds.has(row.id)
   )
-  if (freshlyClosed.length > 0) {
-    setDisplayed((prev) => [...prev, ...freshlyClosed])
+  const toAbsorb = freshlyClosed.filter((row) => !absorbedIds.has(row.id))
+  if (toAbsorb.length > 0) {
+    setAbsorbedIds(
+      (prev) => new Set([...prev, ...toAbsorb.map((row) => row.id)])
+    )
+    const absorbedById = new Map(toAbsorb.map((row) => [row.id, row]))
+    setDisplayed((prev) => [
+      ...prev.map((row) => absorbedById.get(row.id) ?? row),
+      ...toAbsorb.filter((row) => !prev.some((item) => item.id === row.id)),
+    ])
   }
   if (
     prevOpenIds.size !== storeOpenIds.length ||
@@ -174,19 +213,40 @@ export function TaskDetailHistorySection({
   const rows = [...open, ...closed]
   const visible = rows.slice(0, visibleCount)
 
+  // A fetched history row is not in the store, so the store's optimistic
+  // details action cannot update it. Apply the saved values to the pager
+  // copy as well, giving the same immediate feedback as a store-backed row.
+  const handleSaved = useCallback(
+    (saved: Pick<TaskAssignmentDTO, "id" | "cost" | "comment">) => {
+      savedOverridesRef.current.set(saved.id, {
+        cost: saved.cost,
+        comment: saved.comment,
+      })
+      // Never replace the whole row: a simultaneous status commit may
+      // already have made it terminal.
+      setDisplayed((prev) =>
+        prev.map((row) =>
+          row.id === saved.id
+            ? { ...row, cost: saved.cost, comment: saved.comment }
+            : row
+        )
+      )
+    },
+    []
+  )
+
   const loadMore = useCallback(async (): Promise<void> => {
-    if (rows.length > visibleCount) {
-      setVisibleCount(visibleCount + DETAIL_PAGE_SIZE)
-      return
-    }
     setLoading(true)
     try {
-      await fetchPage(fetchedCount)
-      setVisibleCount(visibleCount + DETAIL_PAGE_SIZE)
+      // A row already in memory is not a new page: fetch the next one
+      // first, then widen the window for both the fetched and the loaded
+      // rows. Otherwise one extra store row can consume a whole click.
+      if (hasMore) await fetchPage(fetchedCount)
+      setVisibleCount((count) => count + DETAIL_PAGE_SIZE)
     } finally {
       setLoading(false)
     }
-  }, [fetchPage, fetchedCount, rows.length, visibleCount])
+  }, [fetchPage, fetchedCount, hasMore])
 
   return (
     <>
@@ -197,6 +257,7 @@ export function TaskDetailHistorySection({
               key={assignment.id}
               task={task}
               assignment={assignment}
+              onSaved={handleSaved}
               onStatusChange={onStatusChange}
             />
           ))}

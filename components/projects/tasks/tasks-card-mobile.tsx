@@ -42,19 +42,20 @@ export function TasksCardMobile({
             onComments={actions.onComments}
           />
         )}
-        {canEdit && (
+        {canEdit && tasks.length > 0 && (
           <button
             type="button"
             data-slot="add-task-label"
             onClick={onAdd}
-            className="absolute right-20 bottom-2 text-base font-medium text-primary"
+            className="absolute right-20 bottom-8 text-base font-medium text-primary"
           >
             {t("projects.tasks.addTask")}
           </button>
         )}
       </div>
 
-      {canEdit && (
+      {/* The empty state owns the add control; no floating CTA then. */}
+      {canEdit && tasks.length > 0 && (
         <Button
           aria-label={t("projects.tasks.addTask")}
           onClick={onAdd}

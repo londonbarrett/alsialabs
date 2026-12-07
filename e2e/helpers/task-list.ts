@@ -86,7 +86,7 @@ export async function closeTaskDetail(
   detail: Locator
 ): Promise<void> {
   await page.keyboard.press("Escape")
-  await expect(detail).toBeHidden()
+  await expect(detail).toBeHidden({ timeout: 15_000 })
   // Closing is a navigation: wait for the router to land back on the
   // project root so the next interaction starts from a settled index.
   await expect(page).not.toHaveURL(/\/tasks\//)

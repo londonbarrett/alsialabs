@@ -74,9 +74,10 @@ Concretely this design adds:
   recurrence-checked spawn immediately against its **preserved** due
   date; assignments otherwise stay closed.
 - The Tasks card filter is exactly two options: **Open** (default) and
-  **Archived**, partitioned on `task.archived`. No auto-flip. Both
-  views stay mounted in React `<Activity mode="visible" | "hidden">`
-  boundaries, so switching views preserves each view's local state.
+  **Archived**, partitioned on `task.archived`. No auto-flip. The
+  original `<Activity mode="visible" | "hidden">` boundaries were removed:
+  the table is presentational, the detail is route-driven, and the filter
+  state lives in `TasksCard`, so there is no view-local state to preserve.
 - Assignment `status` is unchanged and still displayed in the status
   column — it simply no longer drives list membership. When a task has
   **no open assignments but closed history**, the status column reads
@@ -249,9 +250,9 @@ z.array(z.string())` — the membership roster, so the form can seed
 "archived"]`; `tasks-card.tsx` default state `"open"`; the empty
   state switches between `noTasks` and a new `noArchived` key.
 - Filter state stays local `useState` — no auto-flip, no URL, no
-  store. `tasks-card.tsx` renders both views in React
-  `<Activity mode="visible" | "hidden">` boundaries so the hidden view
-  stays mounted and its local state is preserved across switches.
+  store. `tasks-card.tsx` renders only the active view; the former
+  `<Activity>` boundaries were removed once the table had no local
+  state worth preserving.
 
 ### #4 Archive action
 
@@ -372,8 +373,8 @@ closeAs: "done" | "cancelled" }`, output schema declared,
      `updateTaskPriority`, and comment CRUD all work on archived tasks.
 - Archive while viewing Open: task disappears from the current list
   (the filter does not auto-flip; the user switches to Archived
-  themselves). Both views stay mounted in `<Activity mode="visible" |
-  "hidden">` boundaries, so view state is preserved across switches.
+  themselves). The former `<Activity>` boundaries are gone; the active
+  view is rendered from the shared store on each switch.
 
 ### #7 The spawn helper: one rule, four triggers
 
@@ -601,9 +602,10 @@ different namespace and stays).
     the database, and all-day tasks show the date only; assignment
     rows show their due date **with the time** via
     `formatAssignmentDueDate`. Archive/unarchive never changes dates.
-  - **Preserved view state:** after switching Open → Archived → Open,
-    the filter view's local state (e.g. expanded history panel) is
-    unchanged — both views stay mounted in React `Activity` boundaries.
+  - **No preserved view state:** the former React `Activity` boundaries
+    were removed. After Open → Archived → Open the active view is
+    rendered fresh from the store; there is no per-view local state to
+    keep (history lives in the route-driven detail).
   - Date-edit spawn: zero-open repeating task → edit due date → new
     open assignment appears; a removed assignee does not come back.
   - Removed vs finished: unassign someone (membership gone) → change
@@ -711,9 +713,9 @@ supersedes the corresponding original line above):
 7. **Owner is spawn-eligible.** `getActiveAssigneeIds` left-joins
    `project_membership` and also accepts `projects.primaryOwnerId`
    because the primary owner has no membership row.
-8. **View state preserved.** `tasks-card.tsx` renders both Open and
-   Archived views in React `<Activity mode="visible" | "hidden">`
-   boundaries so the hidden view stays mounted.
+8. **No preserved view state.** `tasks-card.tsx` renders only the
+   active Open/Archived view; the former React `<Activity>` boundaries
+   are removed.
 9. **E2E/fixtures.** Seed-e2e membership rows exist; archived-task
    tests assert editability, roster avatars, "Done · N closed",
    DB-sourced task due date, assignment due-date+time, and preserved

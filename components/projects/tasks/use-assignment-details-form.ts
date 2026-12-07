@@ -48,6 +48,9 @@ export interface UseAssignmentDetailsFormParams {
   comment: string | null
   status: TaskStatus
   terminal: boolean
+  /** Edit-session id from the row; stale sessions cannot change the form. */
+  session?: number
+  isCurrentSession?: (session: number) => boolean
 }
 
 interface UseAssignmentDetailsFormResult {
@@ -55,7 +58,9 @@ interface UseAssignmentDetailsFormResult {
   setField(name: "cost" | "comment" | "status", value: string): void
   isDirty: boolean
   isSubmitting: boolean
-  save(): Promise<boolean>
+  save(): Promise<AssignmentDetailsValues | null>
+  /** Current draft, for optimistic UI before the request settles. */
+  getDraft(): AssignmentDetailsValues
   cancel(): void
 }
 
@@ -82,6 +87,8 @@ export function useAssignmentDetailsForm({
   comment,
   status,
   terminal,
+  session = 0,
+  isCurrentSession = () => true,
 }: UseAssignmentDetailsFormParams): UseAssignmentDetailsFormResult {
   const { updateAssignment, updateAssignmentStatus } =
     useProjectTasksActions()
@@ -134,15 +141,18 @@ export function useAssignmentDetailsForm({
     [setValue]
   )
 
+  const getDraft = useCallback(() => getValues(), [getValues])
+
   const cancel = useCallback(() => {
+    setIsSubmitting(false)
     awaitingPropsRef.current = false
     reset(acceptedRef.current)
   }, [reset])
 
   // One explicit Save for the draft: status first (it may spawn a
   // successor), then the two text fields. An unchanged field is left alone.
-  const save = useCallback(async (): Promise<boolean> => {
-    if (isSubmitting) return false
+  const save = useCallback(async (): Promise<AssignmentDetailsValues | null> => {
+    if (isSubmitting) return null
     setIsSubmitting(true)
     try {
       const submitted = getValues()
@@ -169,8 +179,12 @@ export function useAssignmentDetailsForm({
           cost,
           terminal
         )
-        if (!result.success) return false
+        if (!result.success) return null
       }
+
+      // A newer edit session opened while this save was in flight: its
+      // draft and baseline must be left alone.
+      if (!isCurrentSession(session)) return null
 
       // The props captured here are pre-save. If they still equal the old
       // baseline, hold them back until they advance to the saved values.
@@ -180,9 +194,9 @@ export function useAssignmentDetailsForm({
       )
       acceptedRef.current = { ...submitted }
       reset(submitted)
-      return true
+      return { ...submitted }
     } finally {
-      setIsSubmitting(false)
+      if (isCurrentSession(session)) setIsSubmitting(false)
     }
   }, [
     isSubmitting,
@@ -196,8 +210,10 @@ export function useAssignmentDetailsForm({
     comment,
     status,
     terminal,
+    session,
+    isCurrentSession,
     reset,
   ])
 
-  return { values, setField, isDirty, isSubmitting, save, cancel }
+  return { values, setField, isDirty, isSubmitting, save, getDraft, cancel }
 }

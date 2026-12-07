@@ -77,7 +77,12 @@ export function ProjectView({ children }: ProjectViewProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-6">
+    <div
+      className={cn(
+        "flex flex-1 flex-col gap-6 p-6",
+        currentSection.value === "tasks" && "pb-0 md:pb-6"
+      )}
+    >
       <div className="flex items-center gap-4">
         <div>
           <Link

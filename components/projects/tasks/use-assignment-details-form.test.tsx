@@ -207,6 +207,39 @@ describe("useAssignmentDetailsForm", () => {
     expect(result.current.isDirty).toBe(false)
   })
 
+  it("a save resolving after a new edit session cannot reset its draft", async () => {
+    let resolveUpdate!: (value: { success: boolean }) => void
+    updateAssignment.mockReturnValue(
+      new Promise<{ success: boolean }>((resolve) => {
+        resolveUpdate = resolve
+      })
+    )
+    let currentSession = 0
+    const isCurrentSession = (session: number) => session === currentSession
+    const hooks = { ...params, session: 0, isCurrentSession }
+    const { result, rerender } = renderHook(
+      (props) => useAssignmentDetailsForm(props),
+      { initialProps: hooks }
+    )
+
+    act(() => result.current.setField("cost", "150"))
+    let saving!: Promise<unknown>
+    act(() => {
+      saving = result.current.save()
+    })
+    // A newer Edit session starts while the save is still in flight.
+    currentSession = 1
+    rerender({ ...hooks, session: 1 })
+    act(() => result.current.setField("cost", "250"))
+    await act(async () => {
+      resolveUpdate({ success: true })
+      await saving
+    })
+
+    expect(result.current.values.cost).toBe("250")
+    expect(result.current.isDirty).toBe(true)
+  })
+
   it("restores the accepted baseline on cancel", async () => {
     const { result } = renderHook((props) => useAssignmentDetailsForm(props), {
       initialProps: params,

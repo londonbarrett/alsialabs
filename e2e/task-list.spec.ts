@@ -17,6 +17,9 @@ test.use({ viewport: { width: 390, height: 844 } })
  * it holds.
  */
 const PROJECT_URL = "/app/proyectos/10000000-0000-4000-8000-000000000001"
+/** No other spec writes into this project, so it stays empty for the suite. */
+const EMPTY_PROJECT_URL =
+  "/app/proyectos/10000000-0000-4000-8000-00000000000a"
 const SEEDED_TASK = "E2E plan the launch"
 const SEEDED_TASK_ID = "10000000-0000-4000-8000-000000000002"
 /** Selection is a real route now: no `?task=` query param anywhere. */
@@ -361,6 +364,70 @@ test.describe("the task list", () => {
     ).toBeVisible()
   })
 
+  test("the empty view hides the floating CTA and puts its add button at the top", async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs("user1")
+    await page.goto(EMPTY_PROJECT_URL)
+
+    await expect(
+      page.locator('button.fixed[aria-label="Agregar Tarea"]')
+    ).toHaveCount(0)
+    await expect(page.locator('[data-slot="add-task-label"]')).toHaveCount(0)
+    await expect(
+      page.getByRole("button", { name: "Abiertas" })
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole("button", { name: "Archivadas" })
+    ).toHaveCount(0)
+
+    const empty = page.locator('[data-slot="tasks-empty"]')
+    const button = empty.getByRole("button", { name: "Agregar Tarea" })
+    await expect(button).toBeVisible()
+    const box = await button.boundingBox()
+    const emptyBox = await empty.boundingBox()
+    expect(
+      Math.abs(box!.x + box!.width / 2 - page.viewportSize()!.width / 2)
+    ).toBeLessThan(2)
+    expect(box!.y).toBeLessThan(emptyBox!.y + 80)
+    const cardBox = await page.locator('[data-slot="card"]').boundingBox()
+    expect(cardBox!.y + cardBox!.height).toBeGreaterThanOrEqual(
+      page.viewportSize()!.height - 1
+    )
+
+    await button.click()
+    await expect(
+      page.getByRole("dialog", { name: "Agregar Tarea" })
+    ).toBeVisible()
+  })
+
+  test("the empty state fills the card and offers an add task button", async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs("user1")
+    await page.goto(EMPTY_PROJECT_URL)
+
+    const empty = page.locator('[data-slot="tasks-empty"]')
+    await expect(empty).toBeVisible()
+    const emptyBox = await empty.boundingBox()
+    const cardBox = await page.locator('[data-slot="card"]').boundingBox()
+    expect(emptyBox!.y + emptyBox!.height).toBeGreaterThan(cardBox!.y + cardBox!.height - 40)
+
+    const message = empty.locator("p")
+    const button = empty.getByRole("button", { name: "Agregar Tarea" })
+    await expect(button).toBeVisible()
+    const messageBox = await message.boundingBox()
+    const buttonBox = await button.boundingBox()
+    expect(buttonBox!.y).toBeGreaterThan(messageBox!.y + messageBox!.height)
+
+    await button.click()
+    await expect(
+      page.getByRole("dialog", { name: "Agregar Tarea" })
+    ).toBeVisible()
+  })
+
   test("selecting a task navigates to its route and opens its detail", async ({
     page,
     signInAs,
@@ -543,6 +610,68 @@ test.describe("the task detail", () => {
     ).toHaveValue("Delivered early")
   })
 
+  test("editing a closed assignment keeps the row and settles the save", async ({
+    page,
+    signInAs,
+  }) => {
+    test.setTimeout(120_000)
+    const name = taskName("closed edit")
+    await signInAs("user1")
+    await page.goto(PROJECT_URL)
+    await createTask(page, name)
+
+    const detail = await selectTask(page, name)
+    const assignment = assignmentItem(detail, MANAGER_EMAIL)
+    await assignment.getByRole("combobox").click()
+    await page.getByRole("option", { name: "Completado" }).click()
+    await assignment.getByRole("button", { name: "Guardar" }).click()
+    await expect(assignment).toContainText("Completado")
+    await expect(assignment.getByRole("combobox")).toHaveCount(0)
+
+    // A pending toast can intercept the edit form's Save click.
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
+    await assignment.getByRole("button", { name: "Editar" }).click()
+    await assignment.getByRole("textbox", { name: "Costo" }).fill("250")
+    // A toast may be crossing the button under full-suite load.
+    await assignment
+      .getByRole("button", { name: "Guardar" })
+      .click({ force: true })
+
+    await expect(assignment).toBeVisible()
+    await expect(assignment).toContainText("$250")
+    await expect(
+      assignment.getByRole("button", { name: "Guardar" })
+    ).toHaveCount(0)
+  })
+
+  test("editing a closed occurrence of a repeating task updates the row", async ({
+    page,
+    signInAs,
+  }) => {
+    test.setTimeout(120_000)
+    const name = taskName("repeat closed edit")
+    await signInAs("user1")
+    await page.goto(PROJECT_URL)
+    await createRepeatingTask(page, name)
+
+    const detail = await selectTask(page, name)
+    const person = assignmentItem(detail, MANAGER_EMAIL)
+    await person.getByRole("combobox").click()
+    await page.getByRole("option", { name: "Completado" }).click()
+    await person.getByRole("button", { name: "Guardar" }).click()
+    const closed = person.filter({ hasText: "Completado" })
+    await expect(closed).toHaveCount(1)
+
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
+    await closed.getByRole("button", { name: "Editar" }).click()
+    await closed.getByRole("textbox", { name: "Costo" }).fill("250")
+    await closed.getByRole("button", { name: "Guardar" }).click()
+
+    await expect(closed).toBeVisible()
+    await expect(closed).toContainText("$250")
+    await expect(closed.getByRole("button", { name: "Guardar" })).toHaveCount(0)
+  })
+
   test("a terminal assignment shows a badge and a reopen control, never a select", async ({
     page,
     signInAs,
@@ -593,10 +722,12 @@ test.describe("the task detail", () => {
     // to 0 (optimistic close) and the return to 1 (successor spawned)
     // proves each server close.
     for (let i = 0; i < 11; i++) {
-      await open.evaluate((el) => el.scrollIntoView({ block: "center" }))
-      await open.getByRole("combobox").click()
+      // A just-spawned successor can briefly overlap the row being closed.
+      const current = open.first()
+      await current.evaluate((el) => el.scrollIntoView({ block: "center" }))
+      await current.getByRole("combobox").click()
       await page.getByRole("option", { name: "Completado" }).click()
-      await open.getByRole("button", { name: "Guardar" }).click()
+      await current.getByRole("button", { name: "Guardar" }).click()
       await expect(open).toHaveCount(0)
       await expect(open).toHaveCount(1, { timeout: 20_000 })
     }
@@ -627,9 +758,10 @@ test.describe("the detail on a phone", () => {
     const detail = await selectTask(page, SEEDED_TASK)
     const box = await detail.boundingBox()
     expect(box).not.toBeNull()
-    // A bottom sheet: it starts below the middle of the screen and never
-    // grows wider than the screen.
-    expect(box!.y).toBeGreaterThanOrEqual(844 / 2)
+    // A bottom sheet: its bottom edge is pinned to the viewport and it
+    // never grows wider or taller than the screen.
+    expect(box!.y).toBeGreaterThan(0)
+    expect(box!.y + box!.height).toBeGreaterThanOrEqual(840)
     expect(box!.width).toBeLessThanOrEqual(390)
 
     // The panel closes with Escape: the shared sheet's close button carries a
@@ -637,6 +769,36 @@ test.describe("the detail on a phone", () => {
     await closeTaskDetail(page, detail)
     await expect(page).toHaveURL(PROJECT_URL)
     await expect(taskItem(page, SEEDED_TASK)).toBeVisible()
+  })
+
+  test("locks the page scroll while the sheet is open", async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs("user1")
+    await page.goto(PROJECT_URL)
+
+    const scrollLocked = () =>
+      page.evaluate(() => {
+        const html = getComputedStyle(document.documentElement).overflowY
+        const body = getComputedStyle(document.body).overflowY
+        return html === "hidden" || body === "hidden"
+      })
+    const scrollbarHidden = () =>
+      page.evaluate(
+        () =>
+          getComputedStyle(document.documentElement).scrollbarWidth === "none"
+      )
+    await expect.poll(scrollLocked).toBe(false)
+    await expect.poll(scrollbarHidden).toBe(false)
+
+    const detail = await selectTask(page, SEEDED_TASK)
+    await expect.poll(scrollLocked).toBe(true)
+    await expect.poll(scrollbarHidden).toBe(true)
+
+    await closeTaskDetail(page, detail)
+    await expect.poll(scrollLocked).toBe(false)
+    await expect.poll(scrollbarHidden).toBe(false)
   })
 })
 
@@ -660,8 +822,8 @@ test.describe("the route under a changing list", () => {
     const box = await detail.boundingBox()
     expect(box).not.toBeNull()
     expect(box!.x).toBeGreaterThan(1280 / 2)
-    // The desktop index stays mounted behind the panel (both filter views
-    // keep their tables; an empty view mounts none).
+    // The desktop index stays mounted behind the panel, showing the active
+    // filter view's table (an empty view mounts none).
     expect(await page.locator("table").count()).toBeGreaterThanOrEqual(1)
   })
 

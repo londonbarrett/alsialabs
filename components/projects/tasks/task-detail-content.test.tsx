@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import type { TaskWithAssignmentsDTO } from "@/actions/tasks/schemas"
 import { TaskWithAssignmentsSchema } from "@/actions/tasks/schemas"
+import { render, screen } from "@testing-library/react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 
@@ -77,7 +79,14 @@ function makeTask(
 describe("TaskDetailContent header", () => {
   it("uses the list row's summary and badge slots with no action menu", () => {
     const markup = renderToStaticMarkup(
-      <TaskDetailContent task={makeTask()} onStatusChange={vi.fn()} />
+      <TaskDetailContent
+        task={makeTask()}
+        assignmentPagePromise={Promise.resolve({
+          assignments: [],
+          hasMore: false,
+        })}
+        onStatusChange={vi.fn()}
+      />
     )
 
     expect(markup).toContain('data-slot="task-summary-row"')
@@ -90,5 +99,17 @@ describe("TaskDetailContent header", () => {
     expect(badgeRow).not.toContain("md:hidden")
     // The list row's action menu is intentionally not part of the header.
     expect(markup).not.toContain("<button")
+  })
+
+  it("shows a spinner while the server assignment page is pending", () => {
+    render(
+      <TaskDetailContent
+        task={makeTask()}
+        assignmentPagePromise={new Promise(() => {})}
+        onStatusChange={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole("status")).toBeTruthy()
   })
 })

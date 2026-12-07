@@ -1,6 +1,7 @@
 "use client"
 
 import type {
+  TaskAssignmentHistoryDTO,
   TaskStatus,
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
@@ -10,6 +11,7 @@ import { TaskDetailContent } from "./task-detail-content"
 
 interface TaskDetailPanelProps {
   task: TaskWithAssignmentsDTO
+  assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
   onClose: () => void
   onStatusChange: (
     taskId: string,
@@ -26,6 +28,7 @@ interface TaskDetailPanelProps {
  */
 export function TaskDetailPanel({
   task,
+  assignmentPagePromise,
   onClose,
   onStatusChange,
 }: TaskDetailPanelProps) {
@@ -52,7 +55,11 @@ export function TaskDetailPanel({
               "data-[side=right]:sm:max-w-md data-[side=right]:lg:max-w-lg overflow-y-auto gap-2"
         }
       >
-        <TaskDetailContent task={task} onStatusChange={onStatusChange} />
+        <TaskDetailContent
+          task={task}
+          assignmentPagePromise={assignmentPagePromise}
+          onStatusChange={onStatusChange}
+        />
       </SheetContent>
     </Sheet>
   )

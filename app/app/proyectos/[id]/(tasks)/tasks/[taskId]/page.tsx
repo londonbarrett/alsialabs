@@ -1,3 +1,4 @@
+import { loadTaskAssignmentPage } from "@/components/projects/tasks/load-task-assignment-page"
 import { TaskDetailRoute } from "@/components/projects/tasks/task-detail-route"
 import { TasksCard } from "@/components/projects/tasks/tasks-card"
 
@@ -11,12 +12,18 @@ interface Props {
  * `@modal` route renders the detail instead and this page stays unmounted.
  */
 export default async function TaskDetailPage({ params }: Props) {
-  const { taskId } = await params
+  const { id, taskId } = await params
+  // Passed as a promise so the client can open the sheet immediately and
+  // stream the assignments into it under Suspense.
+  const assignmentPagePromise = loadTaskAssignmentPage(id, taskId)
 
   return (
     <>
       <TasksCard />
-      <TaskDetailRoute taskId={taskId} />
+      <TaskDetailRoute
+        taskId={taskId}
+        assignmentPagePromise={assignmentPagePromise}
+      />
     </>
   )
 }

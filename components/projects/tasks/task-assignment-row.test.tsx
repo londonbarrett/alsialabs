@@ -4,7 +4,7 @@ import type {
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
 import { TaskWithAssignmentsSchema } from "@/actions/tasks/schemas"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const ctx = vi.hoisted(() => ({
@@ -61,7 +61,9 @@ vi.mock("./use-assignment-details-form", () => ({
     isDirty: true,
     isSubmitting: false,
     save: ctx.save,
+    getDraft: () => ({ cost: "0", comment: "", status: "todo" }),
     cancel: ctx.cancel,
+    beginSession: vi.fn(),
   }),
 }))
 
@@ -170,6 +172,19 @@ describe("TaskAssignmentRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "common.cancel" }))
     expect(container.querySelector("form")).toBeNull()
     expect(ctx.cancel).toHaveBeenCalled()
+  })
+
+  it("closes the edit form before the save request settles", async () => {
+    let resolveSave!: (value: unknown) => void
+    ctx.save.mockReturnValue(new Promise((resolve) => { resolveSave = resolve }))
+    const { container } = renderRow("done")
+    fireEvent.click(screen.getByRole("button", { name: "common.edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "common.save" }))
+
+    expect(container.querySelector("form")).toBeNull()
+    await act(async () => {
+      resolveSave({ cost: "0", comment: "", status: "todo" })
+    })
   })
 
   it("never offers Reopen on a closed row of a repeating task", () => {

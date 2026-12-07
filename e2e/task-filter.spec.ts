@@ -26,7 +26,12 @@ function daysFromNow(days: number): Date {
 }
 
 async function openCreateDialog(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Agregar Tarea" }).click()
+  await page
+    .locator(
+      '[aria-label="Agregar Tarea"]:visible, button:visible:text-is("Agregar Tarea")'
+    )
+    .first()
+    .click()
   const dialog = page.getByRole("dialog", { name: "Agregar Tarea" })
   await expect(dialog).toBeVisible()
   return dialog
@@ -1030,6 +1035,50 @@ test("the detail loads the newest assignments, open and closed, by date", async 
     expect(closedDays[i]).toBeLessThan(closedDays[i - 1])
   }
   await closeTaskDetail(page, fresh)
+})
+
+test("Load more fetches the next page in one click", async ({
+  page,
+  signInAs,
+}) => {
+  test.setTimeout(180_000)
+  const taskName = `E2E filter paging more ${Date.now()}`
+  await signInAs("user1")
+  await page.goto(PROJECT_URL)
+
+  await createDailyRepeatingTask(page, {
+    name: taskName,
+    assignee: true,
+    startDate: new Date(),
+    endDate: daysFromNow(30),
+  })
+
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
+  // 22 closed occurrences plus the open successor: three rows past the
+  // detail's first page of 20.
+  for (let i = 0; i < 22; i++) {
+    // The list is capped at 20 rows, so the helper's growing-count
+    // assertion does not apply past the first page.
+    const open = openOccurrenceRow(page, person).first()
+    await pinRow(open)
+    await open.getByRole("combobox").click()
+    await page.getByRole("option", { name: "Completado" }).click()
+    await open.getByRole("button", { name: "Guardar" }).click()
+    await expect(openOccurrenceRow(page, person)).toHaveCount(1, {
+      timeout: 20_000,
+    })
+  }
+  await expect(visibleRow(page, taskName)).toContainText("22 cerradas")
+  await expect(person).toHaveCount(20)
+
+  const loadMore = detail.getByRole("button", { name: "Cargar más" })
+  await expect(loadMore).toBeVisible()
+  // A close still settling would change membership and discard the page.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
+  await loadMore.click()
+  await expect(person).toHaveCount(23)
+  await expect(loadMore).toHaveCount(0)
 })
 
 test("a close shows the just-closed row beside the successor", async ({
