@@ -55,6 +55,7 @@ Common triggers:
 - **Event handlers** — memoized with `useCallback` when the body is two lines or more; single-line handlers may stay inline
 - **Database** via Drizzle ORM with PostgreSQL — schema in `lib/drizzle/schema.ts`
 - **Types** — shared types used in several places live in `lib/types.ts`; exceptions: `ComponentProps` stay with their component, DTOs stay with their schemas in `actions/<domain>/schemas.ts`. As a rule of thumb, if a type is going to be used in several places, it belongs in `lib/types.ts`.
+- **Type aliases only** — never declare `interface`s; use `type` for every object shape, union, and generic. The sole exception is declaration merging inside a `declare module` block (e.g. the NextAuth `Session` augmentation in `lib/auth.ts`), which TypeScript only allows via `interface`.
 - **State** — page-scoped optimistic stores in `stores/<domain>/` — see the Optimistic Stores section
 - **Auth** via NextAuth v5 — `auth()` from `@/lib/auth`
 - **Icons** from `lucide-react`

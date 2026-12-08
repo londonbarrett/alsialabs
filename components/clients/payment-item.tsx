@@ -11,7 +11,7 @@ import { Banknote } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 
-interface PaymentItemProps {
+type PaymentItemProps = {
   payment: InvoicePayment
   invoiceNumber: string
 }

@@ -10,7 +10,7 @@ import {
 import type { MenuAction } from "@/lib/types"
 import Link from "next/link"
 
-interface ActionMenuIconButtonProps {
+type ActionMenuIconButtonProps = {
   action: MenuAction
 }
 

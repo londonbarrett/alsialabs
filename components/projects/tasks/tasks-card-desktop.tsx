@@ -5,7 +5,7 @@ import { selectTasks, type TasksVisibilityFilter } from "@/lib/tasks/list"
 import type { TaskCardActions } from "@/lib/types"
 import { TasksTable } from "./tasks-table"
 
-interface TasksCardDesktopProps {
+type TasksCardDesktopProps = {
   tasks: TaskWithAssignmentsDTO[]
   filter: TasksVisibilityFilter
   hasVisibleTasks: boolean

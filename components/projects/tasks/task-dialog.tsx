@@ -5,7 +5,7 @@ import type { TaskWithAssignmentsDTO } from "@/actions/tasks/schemas"
 import { useTranslations } from "next-intl"
 import { TaskForm } from "./task-form"
 
-export interface TaskFormValues {
+export type TaskFormValues = {
   name: string
   cost: string
   description: string
@@ -21,7 +21,7 @@ export interface TaskFormValues {
   endTime: string
 }
 
-interface TaskDialogProps {
+type TaskDialogProps = {
   task?: TaskWithAssignmentsDTO
   open: boolean
   onOpenChange: (open: boolean) => void

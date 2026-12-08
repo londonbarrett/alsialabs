@@ -14,7 +14,7 @@ import { Pencil } from "lucide-react"
 import { ClientDialog } from "@/components/clients/client-dialog"
 import type { Client } from "@/lib/drizzle/schema"
 
-interface ClientInfoCardProps {
+type ClientInfoCardProps = {
   client: Client
 }
 

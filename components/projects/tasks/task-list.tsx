@@ -5,7 +5,7 @@ import { useCallback, useState } from "react"
 import { TaskArchiveDialog } from "./task-archive-dialog"
 import { TaskListItem } from "./task-list-item"
 
-interface TaskListProps {
+type TaskListProps = {
   tasks: TaskWithAssignmentsDTO[]
   onDelete: (taskId: string) => Promise<void>
   onEdit: (task: TaskWithAssignmentsDTO) => void

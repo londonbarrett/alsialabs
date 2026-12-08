@@ -11,13 +11,13 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 
-export interface ConfirmAction {
+export type ConfirmAction = {
   label: string
   onClick: () => void
   variant?: "default" | "outline" | "destructive"
 }
 
-interface ActionConfirmDialogProps {
+type ActionConfirmDialogProps = {
   open: boolean
   title: string
   message: string

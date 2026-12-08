@@ -23,7 +23,7 @@ const typeColors = {
   note: "text-emerald-500",
 }
 
-interface ActivityItemProps {
+type ActivityItemProps = {
   activity: ClientActivity
   clientId: string
 }

@@ -2,7 +2,7 @@ import { addZonedDays, atZonedTime, startOfZonedDay } from "@/lib/time/zone"
 
 export type RoutineRecurrence = "daily" | "weekly"
 
-export interface ScheduleConfig {
+export type ScheduleConfig = {
   recurrence: RoutineRecurrence
   interval: number
   daysOfWeek: string[]
@@ -101,7 +101,7 @@ function toDate(zoned: Temporal.ZonedDateTime): Date {
   return new Date(zoned.epochMilliseconds)
 }
 
-export interface RoutineWindow {
+export type RoutineWindow = {
   startDate?: string
   endDate?: string
 }

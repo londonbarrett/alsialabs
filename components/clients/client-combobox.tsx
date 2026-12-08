@@ -21,7 +21,7 @@ import { useDebounced } from "@/hooks/use-debounced"
 import { useTranslations } from "next-intl"
 import { useRef, useState, useTransition } from "react"
 
-interface ClientComboboxProps {
+type ClientComboboxProps = {
   value?: ClientOptionDTO | null
   onValueChange: (client: ClientOptionDTO | null) => void
   error?: string

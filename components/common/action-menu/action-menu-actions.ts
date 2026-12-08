@@ -1,7 +1,7 @@
 import { Eye, Pencil, Trash2 } from "lucide-react"
 import type { MenuAction } from "@/lib/types"
 
-interface BuildActionMenuActionsInput {
+type BuildActionMenuActionsInput = {
   labels: {
     view: string
     edit: string

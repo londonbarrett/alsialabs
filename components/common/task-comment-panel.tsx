@@ -29,7 +29,7 @@ import { useEffect, useRef, useState } from "react"
  * `TaskCommentBubble`. Loading, fetching and mutations belong to the
  * controller.
  */
-interface TaskCommentPanelProps {
+type TaskCommentPanelProps = {
   taskName: string
   description?: string | null
   comments: TaskCommentWithAuthorDTO[]

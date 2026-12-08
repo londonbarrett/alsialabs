@@ -2,7 +2,7 @@ import { loadTaskAssignmentPage } from "@/components/projects/tasks/load-task-as
 import { TaskDetailRoute } from "@/components/projects/tasks/task-detail-route"
 import { TasksCard } from "@/components/projects/tasks/tasks-card"
 
-interface Props {
+type Props = {
   params: Promise<{ id: string; taskId: string }>
 }
 

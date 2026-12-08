@@ -5,7 +5,7 @@ import type { Category } from "@/lib/drizzle/schema"
 import { useTranslations } from "next-intl"
 import { CategoryForm } from "./category-form"
 
-interface CategoryDialogProps {
+type CategoryDialogProps = {
   category?: Category
   taxonomyId: string
   open: boolean

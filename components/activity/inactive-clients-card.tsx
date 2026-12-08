@@ -44,7 +44,7 @@ function fetchClients(periodValue: string) {
   )
 }
 
-interface InactiveClientsCardProps {
+type InactiveClientsCardProps = {
   initialClients: Promise<ActionResult<InactiveClient[]>>
   defaultPeriod: string
 }

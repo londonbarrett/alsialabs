@@ -20,7 +20,7 @@ import { useState } from "react"
  *  page (reminder rows), so it accepts either reminder shape. */
 type ReminderDialogTarget = ClientReminder | ReminderRecordDTO
 
-interface ReminderDialogProps {
+type ReminderDialogProps = {
   clientId: string
   /** Only the reminders list renders the client name on the row. */
   clientName?: string

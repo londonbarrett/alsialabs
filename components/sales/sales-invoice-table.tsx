@@ -24,7 +24,7 @@ export function getOutstanding(invoice: {
   return (total - paid).toFixed(2)
 }
 
-interface SalesInvoiceTableProps {
+type SalesInvoiceTableProps = {
   invoices: InvoiceWithClientNameDTO[]
   onEdit: (invoice: InvoiceWithClientNameDTO) => void
   onViewPayments: (invoice: InvoiceWithClientNameDTO) => void

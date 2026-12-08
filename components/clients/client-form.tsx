@@ -22,7 +22,7 @@ import {
 } from "react"
 import { toast } from "sonner"
 
-interface ClientFormProps {
+type ClientFormProps = {
   client?: Client
   onSuccess: (data: Omit<Client, "id" | "userId" | "store_id">) => void
   onCancel: () => void

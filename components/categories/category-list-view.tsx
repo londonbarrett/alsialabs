@@ -35,7 +35,7 @@ type CategoryItem = {
   description: string | null
 }
 
-interface CategoryListViewProps {
+type CategoryListViewProps = {
   categories: CategoryItem[]
   taxonomyId: string
   taxonomyName: string

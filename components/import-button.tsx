@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { importClients } from "@/actions/legacy/not-safe/import-clients"
 import { useActionError } from "@/lib/util/action-errors"
 
-interface ImportButtonProps {
+type ImportButtonProps = {
   onSuccess?: () => void
 }
 

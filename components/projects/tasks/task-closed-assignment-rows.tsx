@@ -18,7 +18,7 @@ import { AssignmentDetailsCells } from "./assignment-details-cells"
 import { assignmentColumnCount } from "./assignment-columns"
 import { taskStatusColors } from "./task-status-select"
 
-interface TaskClosedAssignmentRowsProps {
+type TaskClosedAssignmentRowsProps = {
   taskId: string
   assignments: TaskAssignmentDTO[]
   /** Project zone every occurrence in this task is displayed in. */

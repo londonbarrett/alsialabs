@@ -4,7 +4,7 @@ import { getProjectContext } from "@/actions/projects"
 import { unwrapResponse } from "@/lib/util/unwrap"
 import { forbidden, notFound } from "next/navigation"
 
-interface Props {
+type Props = {
   children: React.ReactNode
   params: Promise<{ id: string }>
 }

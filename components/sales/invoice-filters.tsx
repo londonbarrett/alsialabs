@@ -30,7 +30,7 @@ const invoiceStatuses: InvoiceStatus[] = [
   "cancelled",
 ]
 
-interface InvoiceFiltersProps {
+type InvoiceFiltersProps = {
   invoices: InvoiceWithClientNameDTO[]
   children?: (filteredInvoices: InvoiceWithClientNameDTO[]) => ReactNode
 }

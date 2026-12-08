@@ -10,7 +10,7 @@ import { TaskStepIndicator } from "./task-step-indicator"
 import { useTaskForm } from "./use-task-form"
 import type { TaskFormSubmitValues } from "./use-task-form"
 
-interface TaskFormProps {
+type TaskFormProps = {
   task?: TaskWithAssignmentsDTO
   onSubmit: (data: TaskFormSubmitValues) => void
   onCancel: () => void

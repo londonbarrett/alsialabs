@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl"
 import { LineItemsRow } from "./line-items-row"
 
-export interface LineItem {
+export type LineItem = {
   key: string
   description: string
   quantity: string
@@ -15,7 +15,7 @@ export interface LineItem {
 
 export type LineItemErrors = Partial<Record<keyof LineItem, string>>
 
-interface LineItemsTableProps {
+type LineItemsTableProps = {
   type: "product" | "service"
   items: LineItem[]
   products: Array<{ id: string; name: string }>

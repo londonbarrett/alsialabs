@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { MoneyInput } from '@/components/common/money-input'
 
-export interface FieldProps {
+export type FieldProps = {
   name: string
   label: string
   value: string

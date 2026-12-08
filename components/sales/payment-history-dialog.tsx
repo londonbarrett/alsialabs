@@ -6,7 +6,7 @@ import type { Invoice } from "@/lib/drizzle/schema"
 import { useHasPermission } from "@/components/common/permissions-provider"
 import { useTranslations } from "next-intl"
 
-interface PaymentHistoryDialogProps {
+type PaymentHistoryDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   invoice?: Invoice

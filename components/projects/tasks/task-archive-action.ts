@@ -2,7 +2,7 @@ import type { MenuAction } from "@/lib/types"
 import { isOpenAssignment } from "@/lib/tasks/filter"
 import { Archive, ArchiveRestore } from "lucide-react"
 
-interface CreateTaskArchiveActionInput {
+type CreateTaskArchiveActionInput = {
   labels: {
     archive: string
     unarchive: string

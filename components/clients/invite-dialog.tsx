@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-interface InviteDialogProps {
+type InviteDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   clientName: string | undefined

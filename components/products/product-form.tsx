@@ -25,7 +25,7 @@ import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
-interface ProductFormProps {
+type ProductFormProps = {
   product?: Product
   stores: StoreOptionDTO[]
   onSuccess: () => void

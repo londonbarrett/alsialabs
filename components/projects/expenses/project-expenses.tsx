@@ -25,7 +25,7 @@ import { useCallback, useState } from "react"
 import { ExpenseDialog } from "./expense-dialog"
 import { ExpensesTable } from "./expenses-table"
 
-interface ProjectExpensesProps {
+type ProjectExpensesProps = {
   categories: { id: string; slug: string; name: string }[]
 }
 

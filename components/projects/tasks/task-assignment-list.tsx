@@ -7,7 +7,7 @@ import type {
 } from "@/actions/tasks/schemas"
 import { TaskDetailHistorySection } from "./task-detail-history-section"
 
-interface TaskAssignmentListProps {
+type TaskAssignmentListProps = {
   task: TaskWithAssignmentsDTO
   assignmentPage: TaskAssignmentHistoryDTO
   onStatusChange: (

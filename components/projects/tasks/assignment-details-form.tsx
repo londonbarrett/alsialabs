@@ -17,7 +17,7 @@ import { useCallback, useId } from "react"
 import { TaskStatusSelect } from "./task-status-select"
 import { useAssignmentDetailsForm } from "./use-assignment-details-form"
 
-interface BaseProps {
+type BaseProps = {
   projectId: string
   taskId: string
   assignment: TaskAssignmentDTO

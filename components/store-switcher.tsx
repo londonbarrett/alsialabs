@@ -23,7 +23,7 @@ import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState, useTransition } from "react"
 
-interface StoreSwitcherProps {
+type StoreSwitcherProps = {
   selectedStoreId: string | null
   role: string | null
 }

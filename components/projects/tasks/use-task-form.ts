@@ -24,7 +24,7 @@ import {
 } from "react-hook-form"
 
 /** The payload the task form hands to its caller, unchanged by the refactor. */
-export interface TaskFormSubmitValues {
+export type TaskFormSubmitValues = {
   name: string
   cost: string
   description: string
@@ -41,7 +41,7 @@ export interface TaskFormSubmitValues {
 }
 
 /** Everything the wizard edits. All fields are strings where inputs are. */
-interface TaskFormValues {
+type TaskFormValues = {
   name: string
   cost: string
   description: string
@@ -61,7 +61,7 @@ interface TaskFormValues {
   occurrenceEnd: string
 }
 
-interface UseTaskFormParams {
+type UseTaskFormParams = {
   task?: TaskWithAssignmentsDTO
   onSubmit: (values: TaskFormSubmitValues) => void
   onCancel: () => void

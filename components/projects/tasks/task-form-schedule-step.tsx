@@ -7,7 +7,7 @@ import { NonRepeatingFields } from "./task-form-non-repeating-fields"
 import { RepeatOptions } from "./task-form-repeat-options"
 import { RepeatingFields } from "./task-form-repeating-fields"
 
-interface TaskFormScheduleStepProps {
+type TaskFormScheduleStepProps = {
   startDate: string
   startTime: string
   endDate: string

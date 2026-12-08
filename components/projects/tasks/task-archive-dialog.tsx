@@ -3,7 +3,7 @@
 import { ActionConfirmDialog } from "@/components/common/action-confirm-dialog"
 import { useTranslations } from "next-intl"
 
-interface TaskArchiveDialogProps {
+type TaskArchiveDialogProps = {
   open: boolean
   onArchive: (closeAs: "done" | "cancelled") => void
   onCancel: () => void

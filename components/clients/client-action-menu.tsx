@@ -5,7 +5,7 @@ import type { MenuAction } from "@/lib/types"
 import { UserPlus } from "lucide-react"
 import { useTranslations } from "next-intl"
 
-interface ClientActionMenuProps {
+type ClientActionMenuProps = {
   entityName: string
   onEdit?: () => void
   onDelete: () => Promise<void>

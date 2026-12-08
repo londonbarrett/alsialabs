@@ -10,7 +10,7 @@ import { Bell, BellOff, CheckCircle2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 
-interface ReminderItemProps {
+type ReminderItemProps = {
   reminder: ClientReminder
   clientId: string
 }

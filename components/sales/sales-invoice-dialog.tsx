@@ -8,7 +8,7 @@ import type { SettleResult } from "@/lib/types"
 import { useInvoiceActions } from "@/stores/invoice/use-invoice-actions"
 import { useTranslations } from "next-intl"
 
-interface SalesInvoiceDialogProps {
+type SalesInvoiceDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   editingInvoice?: Invoice

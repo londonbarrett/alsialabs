@@ -11,7 +11,7 @@ import {
 import { ClientForm } from "@/components/clients/client-form"
 import type { Client } from "@/lib/drizzle/schema"
 
-interface ClientDialogProps {
+type ClientDialogProps = {
   client?: Client
   open: boolean
   onOpenChange: (open: boolean) => void

@@ -9,7 +9,7 @@ import { toast } from "sonner"
  * The standard result every action produces: `{ data }` on success and
  * `{ serverError: { code } }` or `{ validationErrors }` on failure.
  */
-export interface ActionResult {
+export type ActionResult = {
   data?: unknown
   /**
    * Typed as `unknown` because `sessionAction` is not parameterized with a

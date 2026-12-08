@@ -15,7 +15,7 @@ import type {
 } from "@/actions/legacy/schemas/sales"
 import { useTranslations } from "next-intl"
 
-interface SalesViewProps {
+type SalesViewProps = {
   monthlyRevenue?: MonthlyRevenueDTO[]
   topClients?: TopClientByRevenueDTO[]
 }

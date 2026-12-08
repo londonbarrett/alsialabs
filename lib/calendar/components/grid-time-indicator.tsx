@@ -3,7 +3,7 @@
 import { memo, useEffect, useState } from "react"
 import { minutesSinceMidnight } from "../util/date"
 
-interface GridTimeIndicatorProps {
+type GridTimeIndicatorProps = {
   hourHeight: number
 }
 

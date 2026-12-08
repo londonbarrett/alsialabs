@@ -17,7 +17,7 @@ import { useState } from "react"
  * and the edit/delete affordances. Owns its ephemeral edit-in-place state —
  * which draft text is being edited belongs to the row, not the panel.
  */
-interface TaskCommentBubbleProps {
+type TaskCommentBubbleProps = {
   comment: TaskCommentWithAuthorDTO
   currentUserId: string
   /** Whether the viewer may delete any comment on the task. */

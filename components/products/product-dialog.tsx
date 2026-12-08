@@ -12,7 +12,7 @@ import type { Product } from "@/lib/drizzle/schema"
 import type { StoreOptionDTO } from "@/actions/legacy/schemas/store"
 import { useTranslations } from "next-intl"
 
-interface ProductDialogProps {
+type ProductDialogProps = {
   product?: Product
   stores: StoreOptionDTO[]
   open: boolean

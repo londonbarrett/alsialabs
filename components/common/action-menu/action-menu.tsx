@@ -16,7 +16,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 
-interface ActionMenuProps {
+type ActionMenuProps = {
   entityName: string
   onEdit?: () => void
   onDelete?: () => void

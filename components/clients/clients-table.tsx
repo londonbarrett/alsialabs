@@ -12,7 +12,7 @@ import { useHasPermission } from "@/components/common/permissions-provider"
 import { useTranslations } from "next-intl"
 import Link from "next/link"
 
-interface ClientsTableProps {
+type ClientsTableProps = {
   clients: Client[]
   onEdit: (client: Client) => void
   onInvite: (client: Client) => Promise<void>

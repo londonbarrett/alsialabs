@@ -16,7 +16,7 @@ import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
-interface SalesActionMenuProps {
+type SalesActionMenuProps = {
   invoice: Invoice
   onEdit: () => void
   onViewPayments: () => void

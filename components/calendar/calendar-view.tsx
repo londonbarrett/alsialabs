@@ -13,7 +13,7 @@ import { buildCalendarEvents } from "@/lib/calendar/util/events"
 import { toDateKey } from "@/lib/util/schedule"
 import { useCallback, useMemo, useRef, useState } from "react"
 
-export interface CalendarViewProps {
+export type CalendarViewProps = {
   labels: Partial<CalendarLabels>
 }
 

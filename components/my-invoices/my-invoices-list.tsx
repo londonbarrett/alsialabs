@@ -14,7 +14,7 @@ import { useState } from "react"
 import { BindProjectDialog } from "./bind-project-dialog"
 import { MyInvoicesRow } from "./my-invoices-row"
 
-interface Props {
+type Props = {
   invoices: MyInvoiceDTO[]
 }
 

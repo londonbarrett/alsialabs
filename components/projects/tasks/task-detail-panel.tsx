@@ -9,7 +9,7 @@ import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { TaskDetailContent } from "./task-detail-content"
 
-interface TaskDetailPanelProps {
+type TaskDetailPanelProps = {
   task: TaskWithAssignmentsDTO
   assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
   onClose: () => void

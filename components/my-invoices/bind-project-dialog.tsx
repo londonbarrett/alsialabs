@@ -18,7 +18,7 @@ import { useTranslations } from "next-intl"
 import { useState } from "react"
 import { useMyInvoicesActions } from "@/stores/my-invoices/use-my-invoices-actions"
 
-interface BindProjectDialogProps {
+type BindProjectDialogProps = {
   invoice: MyInvoiceDTO | null
   open: boolean
   onOpenChange: (open: boolean) => void

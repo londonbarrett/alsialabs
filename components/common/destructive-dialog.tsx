@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 
-interface DestructiveDialogProps {
+type DestructiveDialogProps = {
   open: boolean
   title: string
   message: string

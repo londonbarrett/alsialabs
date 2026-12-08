@@ -16,7 +16,7 @@ import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { TaskAssignmentRow } from "./task-assignment-row"
 
-interface TaskDetailHistorySectionProps {
+type TaskDetailHistorySectionProps = {
   task: TaskWithAssignmentsDTO
   /** First page, loaded by the detail route's server component. */
   assignmentPage: TaskAssignmentHistoryDTO
