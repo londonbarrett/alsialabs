@@ -62,6 +62,8 @@ export function TasksCard() {
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
   const [filter, setFilter] = useState<TasksVisibilityFilter>("open")
   const visibleTasks = selectTasks(tasks, filter)
+  // New tasks are always open, so adding only belongs to the Open view.
+  const canAdd = canEdit && filter === "open"
 
   const openNew = () => {
     setEditingTask(undefined)
@@ -200,24 +202,24 @@ export function TasksCard() {
   return (
     <Card className="flex-1 rounded-none bg-transparent py-0 shadow-none ring-0 md:rounded-xl md:bg-card md:py-(--card-spacing) md:shadow-xs md:ring-1 md:ring-foreground/10">
       <CardHeader className="px-0 md:px-(--card-spacing)">
-        <CardTitle className="flex flex-wrap items-center gap-2 md:justify-between">
-          <span className="hidden items-center gap-2 md:flex">
+        <CardTitle className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <span className="col-start-1 hidden items-center gap-2 md:flex">
             <ListTodo className="h-4 w-4" />
             {t("common.tasks")}
           </span>
-          <div className="flex w-full justify-center md:w-auto md:justify-start">
-            <TasksFilter value={filter} onChange={setFilter} />
-          </div>
-          {canEdit && (
-            <Button
-              onClick={openNew}
-              size="sm"
-              className="hidden md:inline-flex"
-            >
-              <Plus data-icon="inline-start" />
-              {t("projects.tasks.addTask")}
-            </Button>
+          {tasks.length > 0 && (
+            <div className="col-start-2 flex justify-center">
+              <TasksFilter value={filter} onChange={setFilter} />
+            </div>
           )}
+          <div className="col-start-3 flex justify-end">
+            {canAdd && (
+              <Button onClick={openNew} size="sm" className="hidden md:inline-flex">
+                <Plus data-icon="inline-start" />
+                {t("projects.tasks.addTask")}
+              </Button>
+            )}
+          </div>
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col px-0 md:px-(--card-spacing)">
@@ -227,11 +229,22 @@ export function TasksCard() {
          * text-based locators.
          */}
         {visibleTasks.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            {filter === "archived"
-              ? t("projects.tasks.noArchived")
-              : t("projects.tasks.noTasks")}
-          </p>
+          <div
+            data-slot="tasks-empty"
+            className="flex flex-1 flex-col items-center gap-3 pt-8 text-center"
+          >
+            <p className="text-sm text-muted-foreground">
+              {filter === "archived"
+                ? t("projects.tasks.noArchived")
+                : t("projects.tasks.noTasks")}
+            </p>
+            {canAdd && (
+              <Button onClick={openNew} size="sm">
+                <Plus data-icon="inline-start" />
+                {t("projects.tasks.addTask")}
+              </Button>
+            )}
+          </div>
         )}
         <TasksCardDesktop
           tasks={tasks}
@@ -241,7 +254,7 @@ export function TasksCard() {
         />
         <TasksCardMobile
           tasks={visibleTasks}
-          canEdit={canEdit}
+          canAdd={canAdd}
           onAdd={openNew}
           actions={actions}
         />

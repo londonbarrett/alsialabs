@@ -89,6 +89,7 @@ async function closeOpenOccurrence(page: Page, detail: Locator): Promise<void> {
   await open.evaluate((el) => el.scrollIntoView({ block: "center" }))
   await open.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await open.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Estado actualizado")).toBeVisible({
     timeout: 20_000,
   })
@@ -265,6 +266,7 @@ test("a repeating task's closed history is paginated in expenses", async ({
     await open.evaluate((el) => el.scrollIntoView({ block: "center" }))
     await open.getByRole("combobox").click()
     await page.getByRole("option", { name: "Completado" }).click()
+    await open.getByRole("button", { name: "Guardar" }).click()
     await expect(person).toHaveCount(i + 2)
     await expect(open).toHaveCount(1)
   }

@@ -6,7 +6,6 @@ import type {
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
 import { Money } from "@/components/common/money"
-import { MoneyInput } from "@/components/common/money-input"
 import {
   Avatar,
   AvatarFallback,
@@ -14,24 +13,21 @@ import {
 } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 import { isTerminalStatus } from "@/lib/util/project-roles"
 import { formatAssignmentDueDate } from "@/lib/util/tasks"
 import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
-import { Save } from "lucide-react"
+import { CalendarDays, Pencil, Wallet } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
-import { useCallback } from "react"
+import { useCallback, useRef, useState } from "react"
 import { getAllowedAssignmentStatuses } from "@/lib/tasks/assignment-permissions"
-import {
-  TaskStatusSelect,
-  taskStatusColors,
-} from "./task-status-select"
-import { useAssignmentDetailsForm } from "./use-assignment-details-form"
+import { AssignmentDetailsForm } from "./assignment-details-form"
+import { taskStatusColors } from "./task-status-select"
 
 interface TaskAssignmentRowProps {
   task: TaskWithAssignmentsDTO
   assignment: TaskAssignmentDTO
+  /** Lets the list apply saved fields to rows the store does not hold. */
+  onSaved?: (saved: Pick<TaskAssignmentDTO, "id" | "cost" | "comment">) => void
   onStatusChange: (
     taskId: string,
     assignmentId: string,
@@ -40,32 +36,31 @@ interface TaskAssignmentRowProps {
 }
 
 /**
- * One occurrence of a task: who it belongs to, its status, when it is due
- * and what it cost. The cost and the performance note are editable for
- * owners and admins — the same fact the server gates them on — and read-only
- * for everyone else.
- *
- * A terminal row is history: it shows a badge instead of a select, and a
- * manager reopens it with the explicit button. The server only accepts a
- * reopen on a non-repeating task, so the button follows the same rule.
+ * One occurrence of a task: who it belongs to, when it is due and what it
+ * cost. The row only decides which presentation to show — an open form, an
+ * editable terminal row, or read-only details. The fields, handlers and
+ * mutations live in `AssignmentDetailsForm` and its colocated hook.
  */
 export function TaskAssignmentRow({
   task,
   assignment,
+  onSaved,
   onStatusChange,
 }: TaskAssignmentRowProps) {
   const t = useTranslations()
   const locale = useLocale()
-  const {
-    projectId,
-    project,
-    currentUserId,
-    isOwner,
-    isAdmin,
-    isCollaborator,
-  } = useProjectContextState()
-  // Cost/comment editing is role-gated on the server (canManageWork), so the
-  // inputs follow the same owner/admin fact — no separate permission code.
+  const { projectId, project, currentUserId, isOwner, isAdmin, isCollaborator } =
+    useProjectContextState()
+  const [editing, setEditing] = useState(false)
+  // The row owns the edit lifecycle; the form gets a session id so a save
+  // resolving after a newer Edit click cannot reset that newer form.
+  const [editSession, setEditSession] = useState(0)
+  const editSessionRef = useRef(0)
+  const isCurrentSession = useCallback(
+    (session: number) => editSessionRef.current === session,
+    []
+  )
+
   const canEditCost = isOwner || isAdmin
   const terminal = isTerminalStatus(assignment.status)
   const allowedStatuses = getAllowedAssignmentStatuses({
@@ -78,29 +73,18 @@ export function TaskAssignmentRow({
   const canReopen =
     terminal && (isOwner || isAdmin) && task.recurrence === null
 
-  const { values, setField, isDirty, isSubmitting, save } =
-    useAssignmentDetailsForm({
-      projectId,
-      taskId: task.id,
-      assignmentId: assignment.id,
-      cost: assignment.cost,
-      comment: assignment.comment,
-      terminal,
-    })
+  const openEditor = useCallback(() => {
+    editSessionRef.current += 1
+    setEditSession(editSessionRef.current)
+    setEditing(true)
+  }, [])
 
-  const handleStatusChange = useCallback(
-    (status: TaskStatus) => {
-      onStatusChange(task.id, assignment.id, status)
-    },
-    [onStatusChange, task.id, assignment.id]
-  )
+  const closeEditor = useCallback(() => setEditing(false), [])
 
   const handleReopen = useCallback(() => {
     onStatusChange(task.id, assignment.id, "todo")
   }, [onStatusChange, task.id, assignment.id])
 
-  // A row is one occurrence: show its due date, with time only for timed
-  // work, never a start–end range or the task's all-day header date.
   const occurrence = assignment.endDate
     ? formatAssignmentDueDate(
         assignment.endDate,
@@ -110,15 +94,76 @@ export function TaskAssignmentRow({
       )
     : "—"
 
+  const readOnlyDetails = (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm tabular-nums">
+        <Money value={assignment.cost} />
+      </span>
+      {assignment.comment && (
+        <span className="text-sm text-muted-foreground">
+          {assignment.comment}
+        </span>
+      )}
+    </div>
+  )
+
+  const closedDetails = (
+    <div className="flex flex-col gap-2">
+      {assignment.comment && (
+        <span className="text-sm text-muted-foreground">
+          {assignment.comment}
+        </span>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {canReopen && (
+          <Button variant="outline" size="sm" onClick={handleReopen}>
+            {t("projects.tasks.reopen")}
+          </Button>
+        )}
+        {canEditCost && !editing && (
+          <Button variant="outline" size="sm" onClick={openEditor}>
+            <Pencil aria-hidden="true" />
+            {t("common.edit")}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+
+  const openForm = (
+    <AssignmentDetailsForm
+      mode="open"
+      projectId={projectId}
+      taskId={task.id}
+      assignment={assignment}
+      statusOptions={allowedStatuses ?? []}
+      canEditCost={canEditCost}
+      session={editSession}
+      isCurrentSession={isCurrentSession}
+      onSaved={onSaved}
+      onDone={closeEditor}
+    />
+  )
+
+  const closedForm = (
+    <AssignmentDetailsForm
+      mode="closed"
+      projectId={projectId}
+      taskId={task.id}
+      assignment={assignment}
+      session={editSession}
+      isCurrentSession={isCurrentSession}
+      onSaved={onSaved}
+      onDone={closeEditor}
+    />
+  )
+
   return (
     <li className="flex flex-col gap-3 p-3">
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <Avatar size="sm" className="border-2 border-background">
-            <AvatarImage
-              src={assignment.userImage ?? undefined}
-              alt=""
-            />
+            <AvatarImage src={assignment.userImage ?? undefined} alt="" />
             <AvatarFallback>
               {(assignment.userName || assignment.userEmail || "")
                 .slice(0, 2)
@@ -136,76 +181,38 @@ export function TaskAssignmentRow({
             )}
           </span>
         </span>
-        <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          {allowedStatuses ? (
-            <TaskStatusSelect
-              status={assignment.status}
-              allowedStatuses={allowedStatuses}
-              onStatusChange={handleStatusChange}
-            />
-          ) : (
-            <>
-              <Badge className={taskStatusColors[assignment.status]}>
-                {t(`projects.tasks.status.${assignment.status}`)}
-              </Badge>
-              {canReopen && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleReopen}
-                >
-                  {t("projects.tasks.reopen")}
-                </Button>
-              )}
-            </>
-          )}
-        </span>
+        {terminal && (
+          <Badge className={taskStatusColors[assignment.status]}>
+            {t(`projects.tasks.status.${assignment.status}`)}
+          </Badge>
+        )}
       </div>
-      <span className="text-xs text-muted-foreground">
-        {occurrence}
-      </span>
-      {canEditCost ? (
-        <div className="flex flex-col gap-2">
-          <MoneyInput
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span
+          aria-label={t("common.dueDate")}
+          className="inline-flex items-center gap-1.5"
+        >
+          <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+          {occurrence}
+        </span>
+        {terminal && !editing && (
+          <span
             aria-label={t("common.cost")}
-            className="h-8 w-29"
-            value={values.cost}
-            onChange={(value) => setField("cost", value)}
-          />
-          <div className="flex items-center gap-2">
-            <Input
-              maxLength={2000}
-              placeholder={t("common.comments")}
-              aria-label={t("common.comments")}
-              className="h-8 min-w-0 flex-1"
-              value={values.comment}
-              onChange={(event) =>
-                setField("comment", event.target.value)
-              }
-            />
-            <Button
-              type="button"
-              size="sm"
-              aria-label={t("common.save")}
-              onClick={() => void save()}
-              disabled={!isDirty || isSubmitting}
-            >
-              {isSubmitting ? <Spinner /> : <Save aria-hidden="true" />}
-              {t("common.save")}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-1">
-          <span className="text-sm tabular-nums">
+            className="inline-flex items-center gap-1.5 tabular-nums"
+          >
+            <Wallet className="h-3.5 w-3.5 shrink-0" />
             <Money value={assignment.cost} />
           </span>
-          {assignment.comment && (
-            <span className="text-sm text-muted-foreground">
-              {assignment.comment}
-            </span>
-          )}
-        </div>
+        )}
+      </div>
+      {allowedStatuses ? (
+        openForm
+      ) : editing ? (
+        closedForm
+      ) : terminal ? (
+        closedDetails
+      ) : (
+        readOnlyDetails
       )}
     </li>
   )

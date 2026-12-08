@@ -138,6 +138,7 @@ export function TaskClosedAssignmentRows({
         assignmentId={assignment.id}
         cost={assignment.cost}
         comment={assignment.comment}
+        status={assignment.status}
         terminal={isTerminalStatus(assignment.status)}
         canEdit={canEditCost}
         commentColSpan={isExpenses ? 1 : 3}

@@ -186,28 +186,39 @@ async function getAssignmentViewById(assignmentId: string) {
 }
 
 /**
- * One row past the page reveals whether more history remains without a
- * count query; only terminal assignments are history. The project scope
- * binds in the WHERE — the chain validates the input projectId, this
- * enforces that the task actually belongs to it.
+ * One row past the page reveals whether more rows remain without a count
+ * query. The table/expenses history pages terminal rows only; the task
+ * detail asks for every status and pages by occurrence date so its list
+ * starts with the most recent open and closed work together. The project
+ * scope binds in the WHERE — the chain validates the input projectId,
+ * this enforces that the task actually belongs to it.
  */
 async function getTaskAssignmentHistory(
   projectId: string,
   taskId: string,
   limit: number,
-  offset: number
+  offset: number,
+  includeOpen = false
 ): Promise<TaskAssignmentHistoryDTO> {
+  const conditions = [
+    eq(taskAssignmentDetailView.projectId, projectId),
+    eq(taskAssignmentDetailView.taskId, taskId),
+  ]
+  if (!includeOpen) {
+    conditions.push(
+      inArray(taskAssignmentDetailView.status, ["done", "cancelled"])
+    )
+  }
+
   const rows = await db
     .select(ASSIGNMENT_VIEW_COLUMNS)
     .from(taskAssignmentDetailView)
-    .where(
-      and(
-        eq(taskAssignmentDetailView.projectId, projectId),
-        eq(taskAssignmentDetailView.taskId, taskId),
-        inArray(taskAssignmentDetailView.status, ["done", "cancelled"])
-      )
+    .where(and(...conditions))
+    .orderBy(
+      includeOpen
+        ? sql`${taskAssignmentDetailView.startDate} desc nulls last`
+        : desc(taskAssignmentDetailView.createdAt)
     )
-    .orderBy(desc(taskAssignmentDetailView.createdAt))
     .limit(limit + 1)
     .offset(offset)
 

@@ -1,6 +1,9 @@
 "use client"
 
-import type { TaskStatus } from "@/actions/tasks/schemas"
+import type {
+  TaskAssignmentHistoryDTO,
+  TaskStatus,
+} from "@/actions/tasks/schemas"
 import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
 import { useProjectTasksActions } from "@/stores/project-tasks/use-project-tasks-actions"
 import { useProjectTasksState } from "@/stores/project-tasks/use-project-tasks-state"
@@ -10,6 +13,8 @@ import { TaskDetailPanel } from "./task-detail-panel"
 
 interface TaskDetailRouteProps {
   taskId: string
+  /** First assignment page, still loading on the server. */
+  assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
 }
 
 /**
@@ -26,7 +31,10 @@ interface TaskDetailRouteProps {
  * from the live pathname makes that stale mount render nothing instead of
  * leaving an orphaned panel over the index.
  */
-export function TaskDetailRoute({ taskId }: TaskDetailRouteProps) {
+export function TaskDetailRoute({
+  taskId,
+  assignmentPagePromise,
+}: TaskDetailRouteProps) {
   const router = useRouter()
   const pathname = usePathname()
   const { projectId } = useProjectContextState()
@@ -54,7 +62,9 @@ export function TaskDetailRoute({ taskId }: TaskDetailRouteProps) {
 
   return (
     <TaskDetailPanel
+      key={taskId}
       task={task}
+      assignmentPagePromise={assignmentPagePromise}
       onClose={closeDetail}
       onStatusChange={handleStatusChange}
     />

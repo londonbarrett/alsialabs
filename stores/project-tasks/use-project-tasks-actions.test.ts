@@ -148,6 +148,24 @@ describe("useProjectTasksActions().loadAssignmentHistory", () => {
       taskId: "task-1",
       limit: 30,
       offset: 0,
+      includeOpen: false,
+    })
+  })
+
+  it("forwards includeOpen for the detail's mixed assignment pages", async () => {
+    mocks.executeAsync.mockResolvedValue({
+      data: { assignments: [], hasMore: false },
+    })
+
+    const actions = getProjectTasksActions()
+    await actions.loadAssignmentHistory("project-1", "task-1", 20, 20, true)
+
+    expect(mocks.executeAsync).toHaveBeenCalledWith({
+      projectId: "project-1",
+      taskId: "task-1",
+      limit: 20,
+      offset: 20,
+      includeOpen: true,
     })
   })
 })

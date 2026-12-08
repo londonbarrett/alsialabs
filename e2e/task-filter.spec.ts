@@ -26,7 +26,12 @@ function daysFromNow(days: number): Date {
 }
 
 async function openCreateDialog(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Agregar Tarea" }).click()
+  await page
+    .locator(
+      '[aria-label="Agregar Tarea"]:visible, button:visible:text-is("Agregar Tarea")'
+    )
+    .first()
+    .click()
   const dialog = page.getByRole("dialog", { name: "Agregar Tarea" })
   await expect(dialog).toBeVisible()
   return dialog
@@ -321,6 +326,7 @@ test("a completed one-off task stays under Open with a Reopen control", async ({
   await expect(person).toHaveCount(1)
   await person.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await person.getByRole("button", { name: "Guardar" }).click()
   await expect(
     page.getByText("Estado actualizado").first()
   ).toBeVisible()
@@ -395,14 +401,8 @@ test("a repeating task emptied through the wizard stays under Open without reope
     person.getByRole("button", { name: "Reabrir" })
   ).toHaveCount(0)
 
-  // A zero-open repeating task gets Load More; its single closed row is
-  // already on screen, so the click fetches nothing new (deduped
-  // against the zero-open scope) and the button goes away without
-  // duplicating the row.
-  const loadMore = detail.getByRole("button", { name: "Cargar más" })
-  await expect(loadMore).toBeVisible()
-  await loadMore.click()
-  await expect(loadMore).toHaveCount(0)
+  // The detail loads its first page (open and closed) on open, so the
+  // cancelled occurrence is on screen with no extra click.
   await expect(person).toHaveCount(1)
   await closeTaskDetail(page, detail)
 
@@ -646,6 +646,7 @@ test("a one-off task archived as cancelled returns to Open with its roster intac
   await pinRow(personOpen)
   await personOpen.getByRole("combobox").click()
   await page.getByRole("option", { name: "Cancelado" }).click()
+  await personOpen.getByRole("button", { name: "Guardar" }).click()
   await expect(personOpen).toHaveCount(1)
   await expect(personOpen).toContainText("Cancelado")
   await closeTaskDetail(page, reopened)
@@ -734,6 +735,7 @@ test("date-edit spawn opens only for active assignees", async ({
   await expect(ownerRow).toHaveCount(1)
   await ownerRow.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await ownerRow.getByRole("button", { name: "Guardar" }).click()
   await expect(
     page.getByText("Estado actualizado").first()
   ).toBeVisible()
@@ -939,11 +941,12 @@ async function closeOpenOccurrence(
   await pinRow(open)
   await open.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await open.getByRole("button", { name: "Guardar" }).click()
   await expect(person).toHaveCount(rowsBefore + 1)
   await expect(open).toHaveCount(1)
 }
 
-test("closed assignment history pages ten rows at a time", async ({
+test("the detail loads the newest assignments, open and closed, by date", async ({
   page,
   signInAs,
 }) => {
@@ -1004,35 +1007,23 @@ test("closed assignment history pages ten rows at a time", async ({
   await expect(visibleRow(page, taskName)).toContainText("1 abierta")
   await expect(visibleRow(page, taskName)).toContainText("11 cerradas")
 
-  // A fresh mount shows only the open successor: closed history loads
-  // through Load More, ten at a time, appended below it. Reloading on the
-  // task route remounts the panel from the server seed.
+  // A fresh mount loads the first page of 20: the open successor and all
+  // eleven closed rows fit, so there is no Load More button. Reloading on
+  // the task route remounts the panel from the server seed.
   await page.reload()
   const fresh = page.getByRole("dialog", { name: taskName, exact: true })
   await expect(fresh).toBeVisible()
   const personFresh = personRows(fresh)
-  await expect(personFresh).toHaveCount(1)
-  await expect(personFresh.getByRole("combobox")).toHaveCount(1)
-  const loadMore = fresh.getByRole("button", { name: "Cargar más" })
-  await expect(loadMore).toBeVisible()
-  await loadMore.click()
-  await expect(personFresh).toHaveCount(11)
-  await expect(personFresh.getByRole("combobox")).toHaveCount(1)
-  await loadMore.click()
   await expect(personFresh).toHaveCount(12)
-  await expect(loadMore).toHaveCount(0)
+  await expect(personFresh.getByRole("combobox")).toHaveCount(1)
+  await expect(fresh.getByRole("button", { name: "Cargar más" })).toHaveCount(0)
 
-  // Newest first (createdAt DESC): the first appended row is the
-  // occurrence closed last, with the older page below it instead of
-  // above; the open successor still leads the block.
+  // The open successor leads; the closed rows follow newest first by
+  // startDate, so the occurrence closed last sits directly below it.
   await expect(assignmentOccurrence(personFresh.nth(1))).toHaveText(
     lastClosedWindow
   )
 
-  // Newest first across the whole merged closed region too: the section
-  // re-sorts everything it renders by startDate DESC (sortClosedRows),
-  // so the two fetched pages' order can never leak into the display.
-  // The spawn loop gives strictly ordered occurrence days.
   const closedDays: number[] = []
   const personCount = await personFresh.count()
   for (let i = 1; i < personCount; i++) {
@@ -1046,7 +1037,51 @@ test("closed assignment history pages ten rows at a time", async ({
   await closeTaskDetail(page, fresh)
 })
 
-test("closing after an exhausted history re-arms Load More for the new row", async ({
+test("Load more fetches the next page in one click", async ({
+  page,
+  signInAs,
+}) => {
+  test.setTimeout(180_000)
+  const taskName = `E2E filter paging more ${Date.now()}`
+  await signInAs("user1")
+  await page.goto(PROJECT_URL)
+
+  await createDailyRepeatingTask(page, {
+    name: taskName,
+    assignee: true,
+    startDate: new Date(),
+    endDate: daysFromNow(30),
+  })
+
+  const detail = await openTaskFromTable(page, taskName)
+  const person = personRows(detail)
+  // 22 closed occurrences plus the open successor: three rows past the
+  // detail's first page of 20.
+  for (let i = 0; i < 22; i++) {
+    // The list is capped at 20 rows, so the helper's growing-count
+    // assertion does not apply past the first page.
+    const open = openOccurrenceRow(page, person).first()
+    await pinRow(open)
+    await open.getByRole("combobox").click()
+    await page.getByRole("option", { name: "Completado" }).click()
+    await open.getByRole("button", { name: "Guardar" }).click()
+    await expect(openOccurrenceRow(page, person)).toHaveCount(1, {
+      timeout: 20_000,
+    })
+  }
+  await expect(visibleRow(page, taskName)).toContainText("22 cerradas")
+  await expect(person).toHaveCount(20)
+
+  const loadMore = detail.getByRole("button", { name: "Cargar más" })
+  await expect(loadMore).toBeVisible()
+  // A close still settling would change membership and discard the page.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
+  await loadMore.click()
+  await expect(person).toHaveCount(23)
+  await expect(loadMore).toHaveCount(0)
+})
+
+test("a close shows the just-closed row beside the successor", async ({
   page,
   signInAs,
 }) => {
@@ -1070,30 +1105,24 @@ test("closing after an exhausted history re-arms Load More for the new row", asy
   const person = personRows(detail)
   await expect(person).toHaveCount(1)
 
-  // Close the open occurrence ten times: ten closed rows fill exactly
-  // one history page.
+  // Close the open occurrence ten times: ten closed rows, all inside
+  // the detail's first page of 20.
   for (let i = 0; i < 10; i++) {
     await closeOpenOccurrence(page, person, i + 1)
   }
   await expect(visibleRow(page, taskName)).toContainText("10 cerradas")
 
-  // A fresh mount (reload on the task route) shows only the open
-  // successor; one click fetches all ten closed rows and the button goes.
+  // A fresh mount loads the open successor and all ten closed rows in
+  // one page.
   await page.reload()
   const fresh = page.getByRole("dialog", { name: taskName, exact: true })
   await expect(fresh).toBeVisible()
   const personFresh = personRows(fresh)
-  await expect(personFresh).toHaveCount(1)
-  const loadMore = fresh.getByRole("button", { name: "Cargar más" })
-  await expect(loadMore).toBeVisible()
-  await loadMore.click()
   await expect(personFresh).toHaveCount(11)
-  await expect(loadMore).toHaveCount(0)
+  await expect(fresh.getByRole("button", { name: "Cargar más" })).toHaveCount(0)
 
-  // Close the open successor: the spawn inserts fresh history — now
-  // eleven closed rows, one page beyond what the section displays.
-  // Drain the toasts first: a stack still on screen can sit on top of
-  // the options portal mid-click.
+  // Close the open successor. Drain the toasts first: a stack still on
+  // screen can sit on top of the options portal mid-click.
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
 
   const open = openOccurrenceRow(page, personFresh)
@@ -1102,34 +1131,14 @@ test("closing after an exhausted history re-arms Load More for the new row", asy
   if (!justClosedWindow) throw new Error("occurrence line had no text")
   await open.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await open.getByRole("button", { name: "Guardar" }).click()
 
-  // The just-closed row is visible WITHOUT any click: the section
-  // absorbed the open→terminal transition at pend (the copy persists
-  // past the spawn commit). History loads only on Load More, so the
-  // close itself issues no history request and the ten previously
-  // fetched rows keep their place (nth(1): the open successor leads,
-  // the newest closed row is first in the sorted closed region).
+  // After Save, the just-closed row stays visible through absorption: the
+  // successor leads and the newest closed row sits directly below it.
   await expect(personFresh).toHaveCount(12)
   await expect(open).toHaveCount(1)
   await expect(personFresh.nth(1)).toContainText(justClosedWindow)
-
-  // The signature reset re-arms the button: eleven closed rows are one
-  // page beyond the ten the section had paged before the close, and the
-  // offset restarts at 0.
-  await expect(loadMore).toBeVisible()
-  await loadMore.click()
-  // Offset 0 returns the ten newest closed rows — the absorbed one
-  // plus nine already displayed — so the page dedupes to nothing and
-  // the count holds; hasMore stays true (eleven closed rows in all).
-  await expect(personFresh).toHaveCount(12)
-  await expect(personFresh.nth(1)).toContainText(justClosedWindow)
-  await expect(loadMore).toBeVisible()
-  // The second click pages the last row (offset 10): already
-  // displayed → deduped again, hasMore false, the button leaves.
-  await loadMore.click()
-  await expect(loadMore).toHaveCount(0)
-  await expect(personFresh).toHaveCount(12)
-  await expect(personFresh.nth(1)).toContainText(justClosedWindow)
+  await expect(fresh.getByRole("button", { name: "Cargar más" })).toHaveCount(0)
   await closeTaskDetail(page, fresh)
 })
 
@@ -1153,11 +1162,10 @@ test("a repeating close keeps its closed badge while history is blocked", async 
   const person = personRows(detail)
   await expect(person).toHaveCount(1)
 
-  // Block the history section's fetches (their arguments carry
+  // Block the detail's history fetches (their arguments carry
   // limit/offset) before the close: the closed row that appears must
-  // come from the section absorbing the open→terminal transition — and
-  // the section issues no history request at all (closed history loads
-  // only on Load More), so nothing even reaches the route.
+  // come from the section absorbing the open→terminal transition, not
+  // from a successful fetch after the spawn.
   let blockedHistoryFetches = 0
   await page.route("**/*", async (route) => {
     if (isHistoryCall(route.request())) {
@@ -1175,23 +1183,24 @@ test("a repeating close keeps its closed badge while history is blocked", async 
   await pinRow(person.first())
   await person.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await person.getByRole("button", { name: "Guardar" }).click()
   await expect(
     page.getByText("Estado actualizado").first()
   ).toBeVisible()
 
-  // Post-commit the store holds only the open successor and no
-  // history request was issued: the closed badge on screen is the
-  // absorbed copy, beside the successor's open select — and it is the
-  // only closed row (the pre-existing history never loaded).
+  // Post-commit the store holds only the open successor: the closed badge
+  // on screen is the absorbed copy, beside the successor's open select.
+  // The membership-change refetch was blocked, so absorption is the only
+  // source of that badge.
   await expect(person).toHaveCount(2)
   await expect(person.getByRole("combobox")).toHaveCount(1)
   await expect(
     person.filter({ hasText: "Completado" })
   ).toHaveCount(1)
-  expect(blockedHistoryFetches).toBe(0)
+  expect(blockedHistoryFetches).toBeGreaterThan(0)
 })
 
-test("a close surfaces only the session-closed row, never old history", async ({
+test("a close surfaces the newest closed row at the top of the closed region", async ({
   page,
   signInAs,
 }) => {
@@ -1210,17 +1219,10 @@ test("a close surfaces only the session-closed row, never old history", async ({
   const detail = await openTaskFromTable(page, taskName)
   const person = personRows(detail)
   await expect(person).toHaveCount(1)
-  const open = openOccurrenceRow(page, person)
-  const occurrence = assignmentOccurrence(open)
 
-  // Old closed history: two closes, then a reload so the section mounts
-  // fresh — two closed rows exist server-side while the panel shows
-  // only the open successor. No Load More click anywhere below.
-  const oldWindows: string[] = []
+  // Two closes, then a reload so the panel mounts fresh: its first page
+  // loads the open successor plus both closed rows together.
   for (let i = 0; i < 2; i++) {
-    const before = await occurrence.textContent()
-    if (!before) throw new Error("occurrence line had no text")
-    oldWindows.push(before)
     await closeOpenOccurrence(page, person, i + 1)
   }
   await expect(visibleRow(page, taskName)).toContainText("2 cerradas")
@@ -1228,45 +1230,28 @@ test("a close surfaces only the session-closed row, never old history", async ({
   const fresh = page.getByRole("dialog", { name: taskName, exact: true })
   await expect(fresh).toBeVisible()
   const personFresh = personRows(fresh)
-  await expect(personFresh).toHaveCount(1)
+  await expect(personFresh).toHaveCount(3)
   const openFresh = openOccurrenceRow(page, personFresh)
-  const occurrenceFresh = assignmentOccurrence(openFresh)
 
   // Drain the creation/close toasts: the next success toast is this
   // close's settle, which lands once the spawn commit has landed.
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
 
-  // Listen BEFORE the close so even a pend-time history request cannot
-  // slip past the wait.
-  const historyResponse = page
-    .waitForResponse((response) => isHistoryCall(response.request()), {
-      timeout: 5_000,
-    })
-    .catch(() => null)
-
   await pinRow(openFresh)
-  const justClosedWindow = await occurrenceFresh.textContent()
+  const justClosedWindow = await assignmentOccurrence(openFresh).textContent()
   if (!justClosedWindow) throw new Error("occurrence line had no text")
   await openFresh.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
-  await expect(personFresh).toHaveCount(2)
+  await openFresh.getByRole("button", { name: "Guardar" }).click()
+  await expect(personFresh).toHaveCount(4)
   await expect(openFresh).toHaveCount(1)
 
-  // The close issues NO history request: history loads only on Load
-  // More.
-  expect(await historyResponse).toBeNull()
-
-  // The just-closed row IS visible — through absorption alone — and it
-  // is the ONLY closed row on screen: three closed rows exist on the
-  // server (two old + this one), zero Load More clicks have happened,
-  // so the two pre-existing rows must still be behind the button.
+  // The just-closed row leads the closed region (nth(1) after the open
+  // successor), ahead of the two older rows that were already loaded.
   await expect(personFresh.nth(1)).toContainText(justClosedWindow)
-  for (const oldWindow of oldWindows) {
-    await expect(personFresh.filter({ hasText: oldWindow })).toHaveCount(0)
-  }
   await expect(
     fresh.getByRole("button", { name: "Cargar más" })
-  ).toBeVisible()
+  ).toHaveCount(0)
 })
 
 test("a removed assignee can be reassigned with the closed row in history", async ({
@@ -1350,6 +1335,17 @@ test("the Archived filter has its own empty message", async ({
   await expect(row).toBeVisible()
   await expect(page.getByText("No hay tareas aún")).toHaveCount(0)
 
+  const filterOffCenter = async () => {
+    const filter = await page
+      .getByRole("group", { name: "Filtro de visibilidad de tareas" })
+      .boundingBox()
+    const card = await page.locator('[data-slot="card"]').boundingBox()
+    return Math.abs(
+      filter!.x + filter!.width / 2 - (card!.x + card!.width / 2)
+    )
+  }
+  await expect.poll(filterOffCenter).toBeLessThan(4)
+
   await archivedFilter(page).click()
   await expect(archivedFilter(page)).toHaveAttribute(
     "aria-pressed",
@@ -1359,6 +1355,7 @@ test("the Archived filter has its own empty message", async ({
     page.getByText("Aún no hay tareas archivadas")
   ).toBeVisible()
   await expect(row).toHaveCount(0)
+  await expect.poll(filterOffCenter).toBeLessThan(4)
 
   await openFilter(page).click()
   await expect(row).toBeVisible()
@@ -1392,6 +1389,7 @@ test("a plain save after unarchive never reopens work, and extending the due dat
   await pinRow(person)
   await person.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await person.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Estado actualizado").first()).toBeVisible()
   await closeTaskDetail(page, detail)
   await expect(row).not.toContainText("abierta")
@@ -1460,6 +1458,7 @@ test("a project owner's own repeating occurrence spawns a successor when closed"
   await pinRow(person)
   await person.getByRole("combobox").click()
   await page.getByRole("option", { name: "Completado" }).click()
+  await person.getByRole("button", { name: "Guardar" }).click()
 
   // The toast lands only once the close spawned the owner's successor.
   await expect(

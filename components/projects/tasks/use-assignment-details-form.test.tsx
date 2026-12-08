@@ -2,12 +2,13 @@
 import { act, renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { updateAssignment } = vi.hoisted(() => ({
+const { updateAssignment, updateAssignmentStatus } = vi.hoisted(() => ({
   updateAssignment: vi.fn(),
+  updateAssignmentStatus: vi.fn(),
 }))
 
 vi.mock("@/stores/project-tasks/use-project-tasks-actions", () => ({
-  useProjectTasksActions: () => ({ updateAssignment }),
+  useProjectTasksActions: () => ({ updateAssignment, updateAssignmentStatus }),
 }))
 
 vi.mock("next-intl", () => ({
@@ -23,12 +24,14 @@ const params: UseAssignmentDetailsFormParams = {
   assignmentId: "assignment-1",
   cost: "100",
   comment: null,
+  status: "todo",
   terminal: false,
 }
 
 describe("useAssignmentDetailsForm", () => {
   beforeEach(() => {
     updateAssignment.mockReset()
+    updateAssignmentStatus.mockReset()
   })
 
   it("is not dirty initially and becomes dirty after a field changes", () => {
@@ -178,5 +181,82 @@ describe("useAssignmentDetailsForm", () => {
     expect(result.current.values.comment).toBe("note")
     expect(result.current.values.cost).toBe("100")
     expect(result.current.isDirty).toBe(true)
+  })
+
+  it("commits a changed status with the form and only when Save is pressed", async () => {
+    updateAssignment.mockResolvedValue({ success: true })
+    const { result } = renderHook((props) => useAssignmentDetailsForm(props), {
+      initialProps: params,
+    })
+
+    act(() => result.current.setField("status", "in_progress"))
+    expect(updateAssignmentStatus).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.save()
+    })
+
+    expect(updateAssignmentStatus).toHaveBeenCalledWith(
+      "project-1",
+      "task-1",
+      "assignment-1",
+      "in_progress"
+    )
+    // No text field changed, so no details write is issued.
+    expect(updateAssignment).not.toHaveBeenCalled()
+    expect(result.current.isDirty).toBe(false)
+  })
+
+  it("a save resolving after a new edit session cannot reset its draft", async () => {
+    let resolveUpdate!: (value: { success: boolean }) => void
+    updateAssignment.mockReturnValue(
+      new Promise<{ success: boolean }>((resolve) => {
+        resolveUpdate = resolve
+      })
+    )
+    let currentSession = 0
+    const isCurrentSession = (session: number) => session === currentSession
+    const hooks = { ...params, session: 0, isCurrentSession }
+    const { result, rerender } = renderHook(
+      (props) => useAssignmentDetailsForm(props),
+      { initialProps: hooks }
+    )
+
+    act(() => result.current.setField("cost", "150"))
+    let saving!: Promise<unknown>
+    act(() => {
+      saving = result.current.save()
+    })
+    // A newer Edit session starts while the save is still in flight.
+    currentSession = 1
+    rerender({ ...hooks, session: 1 })
+    act(() => result.current.setField("cost", "250"))
+    await act(async () => {
+      resolveUpdate({ success: true })
+      await saving
+    })
+
+    expect(result.current.values.cost).toBe("250")
+    expect(result.current.isDirty).toBe(true)
+  })
+
+  it("restores the accepted baseline on cancel", async () => {
+    const { result } = renderHook((props) => useAssignmentDetailsForm(props), {
+      initialProps: params,
+    })
+
+    act(() => {
+      result.current.setField("cost", "150")
+      result.current.setField("comment", "note")
+      result.current.setField("status", "done")
+      result.current.cancel()
+    })
+
+    expect(result.current.values).toEqual({
+      cost: "100",
+      comment: "",
+      status: "todo",
+    })
+    expect(result.current.isDirty).toBe(false)
   })
 })

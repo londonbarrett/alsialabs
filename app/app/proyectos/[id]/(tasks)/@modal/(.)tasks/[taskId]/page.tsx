@@ -1,3 +1,4 @@
+import { loadTaskAssignmentPage } from "@/components/projects/tasks/load-task-assignment-page"
 import { TaskDetailRoute } from "@/components/projects/tasks/task-detail-route"
 
 interface Props {
@@ -9,7 +10,13 @@ interface Props {
  * detail renders in the slot while the index stays mounted in `children`.
  */
 export default async function InterceptedTaskDetailPage({ params }: Props) {
-  const { taskId } = await params
+  const { id, taskId } = await params
+  const assignmentPagePromise = loadTaskAssignmentPage(id, taskId)
 
-  return <TaskDetailRoute taskId={taskId} />
+  return (
+    <TaskDetailRoute
+      taskId={taskId}
+      assignmentPagePromise={assignmentPagePromise}
+    />
+  )
 }

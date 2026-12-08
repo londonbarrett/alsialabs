@@ -29,6 +29,8 @@ interface TaskStatusSelectProps {
   allowedStatuses: readonly TaskStatus[]
   onStatusChange: (status: TaskStatus) => void
   fullWidth?: boolean
+  /** Ties the trigger to a visible FieldLabel. */
+  id?: string
 }
 
 export function TaskStatusSelect({
@@ -36,6 +38,7 @@ export function TaskStatusSelect({
   allowedStatuses,
   onStatusChange,
   fullWidth,
+  id,
 }: TaskStatusSelectProps) {
   const t = useTranslations()
 
@@ -51,7 +54,7 @@ export function TaskStatusSelect({
         label: t(`projects.tasks.status.${s}`),
       }))}
     >
-      <SelectTrigger className={fullWidth ? "w-full" : "h-7 w-35"}>
+      <SelectTrigger id={id} className={fullWidth ? "w-full" : "h-7 w-35"}>
         <SelectValue>
           <Badge className={taskStatusColors[status]}>
             {t(`projects.tasks.status.${status}`)}

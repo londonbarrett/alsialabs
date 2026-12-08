@@ -86,7 +86,7 @@ export async function closeTaskDetail(
   detail: Locator
 ): Promise<void> {
   await page.keyboard.press("Escape")
-  await expect(detail).toBeHidden()
+  await expect(detail).toBeHidden({ timeout: 15_000 })
   // Closing is a navigation: wait for the router to land back on the
   // project root so the next interaction starts from a settled index.
   await expect(page).not.toHaveURL(/\/tasks\//)
@@ -102,8 +102,9 @@ export function assignmentItem(detail: Locator, email: string): Locator {
 
 /**
  * The occurrence line of an assignment row: its own due date, date-only
- * for all-day work. It is the row's single direct span child.
+ * for all-day work. The date shares a row with the closed cost, so find it
+ * by its label rather than by DOM position.
  */
 export function assignmentOccurrence(assignment: Locator): Locator {
-  return assignment.locator(":scope > span")
+  return assignment.getByLabel("Fecha de vencimiento")
 }

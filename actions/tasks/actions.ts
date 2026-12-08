@@ -103,7 +103,8 @@ export const getTaskAssignmentHistory = projectAction(
       parsedInput.projectId,
       parsedInput.taskId,
       parsedInput.limit,
-      parsedInput.offset
+      parsedInput.offset,
+      parsedInput.includeOpen
     )
   })
 

@@ -61,12 +61,16 @@ const ROLES_PROJECT = {
 } as const
 
 /**
- * A pristine project owned by user1 with no tasks: task-filter.spec pins the
- * Finished filter's empty state here, because the Roles project accumulates
- * finished work from specs running in parallel.
+ * Pristine projects owned by user1 with no tasks: task-filter.spec pins its
+ * empty states on the first, and task-list.spec's empty-view cases use the
+ * second, which no other spec writes into.
  */
 const EMPTY_TASKS_PROJECT = {
   id: "10000000-0000-4000-8000-000000000006",
+} as const
+
+const UNTOUCHED_EMPTY_PROJECT = {
+  id: "10000000-0000-4000-8000-00000000000a",
 } as const
 
 /**
@@ -265,29 +269,33 @@ async function seedEmptyTasksProject(): Promise<void> {
     process.exit(1)
   }
 
-  await db
-    .delete(tasksTable)
-    .where(eq(tasksTable.projectId, EMPTY_TASKS_PROJECT.id))
-  await db
-    .delete(projectMembershipTable)
-    .where(eq(projectMembershipTable.projectId, EMPTY_TASKS_PROJECT.id))
-  await db
-    .delete(projectsTable)
-    .where(eq(projectsTable.id, EMPTY_TASKS_PROJECT.id))
+  for (const [index, project] of [
+    EMPTY_TASKS_PROJECT,
+    UNTOUCHED_EMPTY_PROJECT,
+  ].entries()) {
+    await db.delete(tasksTable).where(eq(tasksTable.projectId, project.id))
+    await db
+      .delete(projectMembershipTable)
+      .where(eq(projectMembershipTable.projectId, project.id))
+    await db.delete(projectsTable).where(eq(projectsTable.id, project.id))
 
-  // No membership row: the primary owner resolves to the owner role.
-  await db.insert(projectsTable).values({
-    id: EMPTY_TASKS_PROJECT.id,
-    primaryOwnerId: owner.id,
-    categoryId: category.id,
-    name: "E2E Empty Tasks Project",
-    startDate: "2026-01-01",
-    country: "CO",
-    timeZone: "America/Bogota",
-    color: "#b45309",
-  })
+    // No membership row: the primary owner resolves to the owner role.
+    await db.insert(projectsTable).values({
+      id: project.id,
+      primaryOwnerId: owner.id,
+      categoryId: category.id,
+      name:
+        index === 0
+          ? "E2E Empty Tasks Project"
+          : "E2E Untouched Empty Project",
+      startDate: "2026-01-01",
+      country: "CO",
+      timeZone: "America/Bogota",
+      color: "#b45309",
+    })
+  }
 
-  console.log("E2E seed: empty tasks project fixture ready")
+  console.log("E2E seed: empty tasks project fixtures ready")
 }
 
 /** Recreated every run (delete-by-id) so the time-zone spec can edit this
