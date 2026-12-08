@@ -264,7 +264,7 @@ export function TaskDetailHistorySection({
         </ul>
       )}
       {(rows.length > visibleCount || hasMore) && (
-        <div className="flex justify-center py-2">
+        <div className="flex justify-center pt-5 pb-2">
           <Button
             type="button"
             variant="outline"

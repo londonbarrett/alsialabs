@@ -3,7 +3,10 @@
 Date: 2026-11-28. Amended 2026-11-29 for route-driven detail. Amended
 2026-12-02 for the detail header and 20-row assignment pages. Amended
 2026-12-03 for the fixed Assignments title, the single-submit form, and the
-closed-row layout refinements.
+closed-row layout refinements. Amended 2026-12-04 through 2026-12-08 for
+server-streamed assignment pages, the split form, optimistic edits, mobile
+empty states, the centred filter, archived-view add restrictions, sheet
+scroll behaviour, and the project title treatment.
 
 ## Intent
 
@@ -58,6 +61,10 @@ tab still uses them. Do not delete `TasksTable` or those row components.
 - Next.js 16 App Router. The tasks tab is `app/app/proyectos/[id]/(tasks)/page.tsx`;
   the project layout is `app/app/proyectos/[id]/layout.tsx` and already
   mounts `ProjectContextProvider` + `ProjectView`.
+- `ProjectView`'s "My Projects" breadcrumb in the title header uses a back
+  arrow icon and links to the projects list; there is no separate button.
+  The title shows the project color as a small dot, matching the project
+  card listing.
 - `ProjectView` detects the active tab by exact pathname; a nested task
   route needs prefix matching so "Tareas" stays selected.
 - Client state lives in `stores/project-tasks/`. The provider must be
@@ -115,14 +122,21 @@ tab still uses them. Do not delete `TasksTable` or those row components.
 - There is no `aria-label` selection button and no `aria-current` on a
   button; the link is the focusable element for opening the task.
 - The empty state fills the card to the bottom of the viewport (the tasks
-  tab drops the mobile bottom padding) and centres its message with an Add
-  Task button beneath it, with the message/button pair aligned to the top
-  of the empty area. The Open/Archived filter, the floating button and its label
+  tab drops the mobile bottom padding) and holds its message with an Add
+  Task button beneath it, the pair aligned to the top of the empty area.
+  The populated list reserves `pb-24` so its last row clears the fixed
+  add control. The Open/Archived filter, the floating button and its label
   are hidden when the project has no tasks at all; they belong to the
-  populated list only.
+  populated list only. New tasks are always open (the create payload has
+  no `archived` field), so every add control is hidden in the Archived view,
+  whose empty state shows only "No archived tasks yet". The desktop card
+  title uses a `1fr auto 1fr` grid with explicit start columns so the
+  visibility filter stays centered on phone and desktop, whether or not
+  the add button is present.
 - Mobile presentation details established earlier remain: no card chrome,
-  title hidden, centred filter, 56px floating add button (with its label
-  beside it when the list is empty), priority badge
+  title hidden, centred filter, 56px floating add button with its label
+  beside it on a populated Open list (both hidden when the list is empty or
+  the Archived filter is active), priority badge
   (no dropdown), badge row order assignees → overdue → priority →
   recurrence, summary row order date → status → total cost with icons, and
   the action menu positioned at the top-right of the row.
@@ -175,7 +189,8 @@ tab still uses them. Do not delete `TasksTable` or those row components.
   page and skips its mount fetch; only a membership change re-fetches from
   offset 0. "Cargar más" fetches the next server page whenever one exists
   and then widens the visible window; revealing an already-loaded extra
-  row never consumes a click on its own. Store rows overlay seeded/fetched
+  row never consumes a click on its own; its container uses `pt-5 pb-2`.
+  Store rows overlay seeded/fetched
   rows by id so optimistic status changes and
   just-created occurrences show immediately; dedupe and stale-response
   discard are retained. On a close, absorption **replaces** the seeded open

@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("@/stores/project-context/use-project-context-state", () => ({
   useProjectContextState: () => ({
     projectId: "p1",
-    project: { name: "Granadillas", status: "active", location: null },
+    project: {
+      name: "Granadillas",
+      status: "active",
+      location: null,
+      color: "#b45309",
+    },
   }),
 }))
 
@@ -39,7 +44,18 @@ describe("ProjectView", () => {
 
     expect(markup).toContain('href="/app/proyectos"')
     expect(markup).toContain("My Projects")
-    expect(markup).toContain("lucide-folder-kanban")
+    expect(markup).toContain("lucide-arrow-left")
+  })
+
+  it("shows the project color beside its title", () => {
+    const markup = renderToStaticMarkup(
+      <ProjectView>
+        <div>content</div>
+      </ProjectView>
+    )
+
+    expect(markup).toContain("size-3 shrink-0 rounded-full")
+    expect(markup).toContain("background-color:#b45309")
   })
 
   it("renders a section select showing the current section and its icon", () => {
@@ -76,13 +92,15 @@ describe("ProjectView", () => {
     expect(markup).not.toContain("Active")
   })
 
-  it("has no back button", () => {
+  it("uses a back arrow in the projects breadcrumb, not a separate button", () => {
     const markup = renderToStaticMarkup(
       <ProjectView>
         <div>content</div>
       </ProjectView>
     )
 
-    expect(markup).not.toContain("lucide-arrow-left")
+    expect(markup).toContain("lucide-arrow-left")
+    expect(markup).toContain('data-slot="page-header-section"')
+    expect(markup).not.toContain('aria-label="common.back"')
   })
 })

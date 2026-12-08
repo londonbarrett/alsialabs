@@ -11,8 +11,8 @@ import {
 import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
 import { cn } from "cn"
 import {
+  ArrowLeft,
   ClipboardList,
-  FolderKanban,
   ListTodo,
   MapPin,
   Receipt,
@@ -90,10 +90,15 @@ export function ProjectView({ children }: ProjectViewProps) {
             data-slot="page-header-section"
             className="inline-flex w-fit items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
           >
-            <FolderKanban className="size-3.5" />
+            <ArrowLeft className="size-3.5" />
             {t("nav.proyectos")}
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+            <span
+              className="size-3 shrink-0 rounded-full"
+              style={{ backgroundColor: project.color }}
+              aria-hidden
+            />
             {project.name}
           </h1>
           {project.location && (

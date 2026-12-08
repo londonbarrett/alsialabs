@@ -9,7 +9,7 @@ import { TaskList } from "./task-list"
 
 interface TasksCardMobileProps {
   tasks: TaskWithAssignmentsDTO[]
-  canEdit: boolean
+  canAdd: boolean
   onAdd: () => void
   actions: TaskCardActions
 }
@@ -17,7 +17,7 @@ interface TasksCardMobileProps {
 /** The mobile index: the task list plus the bottom add-task control. */
 export function TasksCardMobile({
   tasks,
-  canEdit,
+  canAdd,
   onAdd,
   actions,
 }: TasksCardMobileProps) {
@@ -29,7 +29,7 @@ export function TasksCardMobile({
         className={
           tasks.length === 0
             ? "hidden"
-            : "relative flex flex-1 flex-col pb-16 md:hidden"
+            : "relative flex flex-1 flex-col pb-24 md:hidden"
         }
       >
         {tasks.length > 0 && (
@@ -42,7 +42,7 @@ export function TasksCardMobile({
             onComments={actions.onComments}
           />
         )}
-        {canEdit && tasks.length > 0 && (
+        {canAdd && tasks.length > 0 && (
           <button
             type="button"
             data-slot="add-task-label"
@@ -55,7 +55,7 @@ export function TasksCardMobile({
       </div>
 
       {/* The empty state owns the add control; no floating CTA then. */}
-      {canEdit && tasks.length > 0 && (
+      {canAdd && tasks.length > 0 && (
         <Button
           aria-label={t("projects.tasks.addTask")}
           onClick={onAdd}

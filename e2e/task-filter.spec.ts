@@ -1335,6 +1335,17 @@ test("the Archived filter has its own empty message", async ({
   await expect(row).toBeVisible()
   await expect(page.getByText("No hay tareas aún")).toHaveCount(0)
 
+  const filterOffCenter = async () => {
+    const filter = await page
+      .getByRole("group", { name: "Filtro de visibilidad de tareas" })
+      .boundingBox()
+    const card = await page.locator('[data-slot="card"]').boundingBox()
+    return Math.abs(
+      filter!.x + filter!.width / 2 - (card!.x + card!.width / 2)
+    )
+  }
+  await expect.poll(filterOffCenter).toBeLessThan(4)
+
   await archivedFilter(page).click()
   await expect(archivedFilter(page)).toHaveAttribute(
     "aria-pressed",
@@ -1344,6 +1355,7 @@ test("the Archived filter has its own empty message", async ({
     page.getByText("Aún no hay tareas archivadas")
   ).toBeVisible()
   await expect(row).toHaveCount(0)
+  await expect.poll(filterOffCenter).toBeLessThan(4)
 
   await openFilter(page).click()
   await expect(row).toBeVisible()

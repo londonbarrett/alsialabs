@@ -177,6 +177,20 @@ async function filterPressed(
 }
 
 test.describe("the task list", () => {
+  test("the projects subheader links back to the projects list", async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs("user1")
+    await page.goto(PROJECT_URL)
+
+    const breadcrumb = page.locator('[data-slot="page-header-section"]')
+    await expect(breadcrumb).toBeVisible()
+    await expect(breadcrumb).toHaveAttribute("href", "/app/proyectos")
+    await breadcrumb.click()
+    await expect(page).toHaveURL("/app/proyectos")
+  })
+
   test("renders the tasks as a list, never as a table", async ({
     page,
     signInAs,
@@ -400,6 +414,22 @@ test.describe("the task list", () => {
     await expect(
       page.getByRole("dialog", { name: "Agregar Tarea" })
     ).toBeVisible()
+  })
+
+  test("the archived view has no add controls", async ({ page, signInAs }) => {
+    await signInAs("user1")
+    // A project with tasks but no archived ones, so the filter is available.
+    await page.goto("/app/proyectos/10000000-0000-4000-8000-000000000007")
+    await page.getByRole("button", { name: "Archivadas" }).click()
+
+    await expect(page.getByText("Aún no hay tareas archivadas")).toBeVisible()
+    await expect(
+      page.locator('button.fixed[aria-label="Agregar Tarea"]')
+    ).toHaveCount(0)
+    await expect(page.locator('[data-slot="add-task-label"]')).toHaveCount(0)
+    await expect(
+      page.getByRole("button", { name: "Agregar Tarea" })
+    ).toHaveCount(0)
   })
 
   test("the empty state fills the card and offers an add task button", async ({
