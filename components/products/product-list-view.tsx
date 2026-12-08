@@ -23,7 +23,7 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
 
-interface ProductListViewProps {
+type ProductListViewProps = {
   products: ProductWithStoreDTO[]
   stores: StoreOptionDTO[]
 }

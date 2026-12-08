@@ -4,7 +4,7 @@ import { type ReactNode } from "react"
 
 import { formatMoney } from "@/lib/util/money"
 
-interface MoneyProps {
+type MoneyProps = {
   value: number | string | null | undefined
   currency?: string
   locale?: string

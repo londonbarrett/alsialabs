@@ -12,7 +12,7 @@ import { AlertTriangle, CalendarClock, RefreshCw } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { memo } from "react"
 
-interface EventDetailDialogProps {
+type EventDetailDialogProps = {
   event: CalendarEvent | null
   locale: string
   open: boolean

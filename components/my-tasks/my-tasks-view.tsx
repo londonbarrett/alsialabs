@@ -28,7 +28,7 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs"
 
-interface MyTasksViewProps {
+type MyTasksViewProps = {
   currentUserId: string
   tab: MyTasksTab
 }

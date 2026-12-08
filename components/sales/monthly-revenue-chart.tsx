@@ -12,7 +12,7 @@ import {
 import type { MonthlyRevenueDTO } from "@/actions/legacy/schemas/sales"
 import { useTranslations } from "next-intl"
 
-interface MonthlyRevenueChartProps {
+type MonthlyRevenueChartProps = {
   data: MonthlyRevenueDTO[]
 }
 

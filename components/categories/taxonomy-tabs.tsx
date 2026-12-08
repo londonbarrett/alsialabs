@@ -20,7 +20,7 @@ type CategoryItem = {
   description: string | null
 }
 
-interface TaxonomyTabsProps {
+type TaxonomyTabsProps = {
   taxonomies: TaxonomyDTO[]
   categoriesByTaxonomy: Record<string, CategoryItem[]>
 }

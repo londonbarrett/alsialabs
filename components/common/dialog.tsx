@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-interface DialogProps {
+type DialogProps = {
   title: React.ReactNode
   description?: string
   open: boolean

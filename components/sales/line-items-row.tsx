@@ -27,7 +27,7 @@ function computeLineTotal(
   return taxable + taxable * (taxPct / 100)
 }
 
-interface LineItemsRowProps {
+type LineItemsRowProps = {
   item: LineItem
   type: "product" | "service"
   products: Array<{ id: string; name: string }>

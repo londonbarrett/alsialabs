@@ -8,7 +8,7 @@ import type {
 import { use } from "react"
 import { TaskAssignmentList } from "./task-assignment-list"
 
-interface AssignmentPageLoaderProps {
+type AssignmentPageLoaderProps = {
   assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
   task: TaskWithAssignmentsDTO
   onStatusChange: (

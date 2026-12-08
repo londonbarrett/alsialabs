@@ -6,7 +6,7 @@ import { ExpenseForm } from "./expense-form"
 import type { Expense } from "@/lib/drizzle/schema"
 import type { ExpenseWithCategoryDTO } from "@/actions/expenses/schemas"
 
-interface ExpenseDialogProps {
+type ExpenseDialogProps = {
   expense?: ExpenseWithCategoryDTO
   projectId: string
   categories: { id: string; slug: string; name: string }[]

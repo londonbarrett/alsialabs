@@ -8,7 +8,7 @@ import {
 import { cn } from "cn"
 import { useTranslations } from "next-intl"
 
-interface ProjectColorFieldProps {
+type ProjectColorFieldProps = {
   value: string | undefined
   onChange: (color: string) => void
   error?: string

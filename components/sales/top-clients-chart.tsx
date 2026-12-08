@@ -16,7 +16,7 @@ import {
 import type { TopClientByRevenueDTO } from "@/actions/legacy/schemas/sales"
 import { useTranslations } from 'next-intl'
 
-interface TopClientsChartProps {
+type TopClientsChartProps = {
   data: TopClientByRevenueDTO[]
 }
 

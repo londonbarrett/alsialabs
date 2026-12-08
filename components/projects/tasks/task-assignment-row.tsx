@@ -23,7 +23,7 @@ import { getAllowedAssignmentStatuses } from "@/lib/tasks/assignment-permissions
 import { AssignmentDetailsForm } from "./assignment-details-form"
 import { taskStatusColors } from "./task-status-select"
 
-interface TaskAssignmentRowProps {
+type TaskAssignmentRowProps = {
   task: TaskWithAssignmentsDTO
   assignment: TaskAssignmentDTO
   /** Lets the list apply saved fields to rows the store does not hold. */

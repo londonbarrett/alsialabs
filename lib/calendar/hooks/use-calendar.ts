@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react"
 import type { CalendarView } from "../types"
 import { addDays, addMonths, addWeeks, startOfWeek } from "../util/date"
 
-export interface UseCalendarOptions {
+export type UseCalendarOptions = {
   initialView?: CalendarView
   initialDate?: Date
   weekStartsOn?: number

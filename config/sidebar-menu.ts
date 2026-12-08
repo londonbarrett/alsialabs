@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-export interface SidebarItem {
+export type SidebarItem = {
   label: string
   icon: LucideIcon
   url: string
@@ -23,7 +23,7 @@ export interface SidebarItem {
   requiredRole?: string
 }
 
-export interface SidebarSection {
+export type SidebarSection = {
   label: string
   items: SidebarItem[]
   showStoreSwitcher?: boolean

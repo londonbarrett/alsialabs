@@ -28,7 +28,7 @@ import { useTranslations } from "next-intl"
 import { useState } from "react"
 import { MyTaskCommentsPanel } from "./my-task-comments-panel"
 
-interface MyTasksListProps {
+type MyTasksListProps = {
   /** The tab strip lives in the header so it labels the table it switches. */
   header: React.ReactNode
   emptyLabel: string

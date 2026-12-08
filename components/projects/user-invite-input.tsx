@@ -23,7 +23,7 @@ import { UserPlus } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useRef, useState, useTransition } from "react"
 
-interface UserInviteInputProps {
+type UserInviteInputProps = {
   onSelect: (user: UserOptionDTO) => void
   placeholder?: string
   excludedIds?: string[]

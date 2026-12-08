@@ -14,7 +14,7 @@ import { useTranslations } from "next-intl"
 import { useState } from "react"
 import { toast } from "sonner"
 
-interface InvoiceItemProps {
+type InvoiceItemProps = {
   invoice: Invoice
   clientId: string
 }

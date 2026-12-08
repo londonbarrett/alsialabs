@@ -8,7 +8,7 @@ import type { CalendarView } from "../types"
 
 const views: CalendarView[] = ["month", "week", "day"]
 
-interface CalendarToolbarProps {
+type CalendarToolbarProps = {
   title: string
   view: CalendarView
   labels: Record<"today" | "month" | "week" | "day", string>

@@ -5,7 +5,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 
-interface InactiveClientsCardFallbackProps {
+type InactiveClientsCardFallbackProps = {
   title: string
 }
 

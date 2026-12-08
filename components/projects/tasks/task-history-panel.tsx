@@ -16,7 +16,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react"
 import { assignmentColumnCount } from "./assignment-columns"
 import { TaskClosedAssignmentRows } from "./task-closed-assignment-rows"
 
-interface TaskHistoryPanelProps {
+type TaskHistoryPanelProps = {
   taskId: string
   recurrence: "daily" | "weekly" | null
   /** Project zone passed to each closed row's date label. */

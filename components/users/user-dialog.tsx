@@ -26,7 +26,7 @@ import { toast } from "sonner"
 
 type Role = { id: string; name: string }
 
-interface UserDialogProps {
+type UserDialogProps = {
   user?: { id: string; email: string | null; roleId: string } | null
   roles: Role[]
   open: boolean

@@ -7,7 +7,7 @@ import { Plus } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { TaskList } from "./task-list"
 
-interface TasksCardMobileProps {
+type TasksCardMobileProps = {
   tasks: TaskWithAssignmentsDTO[]
   canAdd: boolean
   onAdd: () => void

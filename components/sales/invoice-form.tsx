@@ -34,7 +34,7 @@ import { useTranslations } from "next-intl"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
-interface InvoiceFormProps {
+type InvoiceFormProps = {
   invoice?: Invoice & { clientName?: string | null }
   selectedClientId?: string
   onSubmit: (

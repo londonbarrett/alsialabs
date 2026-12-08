@@ -9,7 +9,7 @@ import { getOutstanding } from "@/components/sales/sales-invoice-table"
 import type { Invoice, InvoicePayment } from "@/lib/drizzle/schema"
 import { useTranslations } from "next-intl"
 
-interface PaymentDialogProps {
+type PaymentDialogProps = {
   invoice?: Invoice
   payment?: InvoicePayment
   open: boolean

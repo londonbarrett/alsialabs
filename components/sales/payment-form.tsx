@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl"
 import { useState } from "react"
 import { toast } from "sonner"
 
-export interface PaymentFormValues {
+export type PaymentFormValues = {
   amount: string
   paymentDate: string
   method: string
@@ -17,7 +17,7 @@ export interface PaymentFormValues {
   notes: string
 }
 
-interface PaymentFormProps {
+type PaymentFormProps = {
   initialValues: PaymentFormValues
   onSubmit: (values: PaymentFormValues) => void
   submitLabel: string

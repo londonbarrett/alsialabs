@@ -9,7 +9,7 @@ import {
 
 const MIN_EVENT_HEIGHT = 12
 
-interface ClusterEvent extends CalendarEvent {
+type ClusterEvent = CalendarEvent & {
   col: number
 }
 

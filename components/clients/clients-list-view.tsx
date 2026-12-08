@@ -20,7 +20,7 @@ import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ClientsTable } from "./clients-table"
 
-interface ClientListViewProps {
+type ClientListViewProps = {
   clients: Client[]
 }
 

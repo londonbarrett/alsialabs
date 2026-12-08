@@ -60,7 +60,7 @@ type CombinedExpenseRow =
       sortDate: string
     }
 
-interface ExpensesTableProps {
+type ExpensesTableProps = {
   rows: CombinedExpenseRow[]
   canEdit: boolean
   canDelete: boolean

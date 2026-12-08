@@ -10,10 +10,10 @@ import {
   normalizeMoneyInput,
 } from "@/lib/util/money"
 
-export interface MoneyInputProps extends Omit<
+export type MoneyInputProps = Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
   "type" | "onChange" | "value"
-> {
+> & {
   value: string
   onChange: (value: string) => void
   currency?: string

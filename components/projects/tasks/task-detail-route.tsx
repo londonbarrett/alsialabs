@@ -11,7 +11,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect } from "react"
 import { TaskDetailPanel } from "./task-detail-panel"
 
-interface TaskDetailRouteProps {
+type TaskDetailRouteProps = {
   taskId: string
   /** First assignment page, still loading on the server. */
   assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>

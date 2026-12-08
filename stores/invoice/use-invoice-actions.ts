@@ -20,7 +20,7 @@ import { type InvoiceAction } from "./invoice-reducer"
 import { useInvoiceStore } from "./invoice-store"
 
 /** Optimistic-only context; never sent to the action. */
-interface UpdateInvoiceContext {
+type UpdateInvoiceContext = {
   invoiceId: string
   editingInvoice?: Invoice
   clientName?: string | null

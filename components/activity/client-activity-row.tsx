@@ -24,7 +24,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
-export interface InactiveClient {
+export type InactiveClient = {
   clientId: string
   clientName: string
   email: string | null
@@ -36,7 +36,7 @@ export interface InactiveClient {
   activityCount: number
 }
 
-interface ClientActivityRowProps {
+type ClientActivityRowProps = {
   client: InactiveClient
   onClientChange: (
     clientId: string,

@@ -22,7 +22,7 @@ export function computeLineTotal(
   return { total, discountAmount, taxAmount }
 }
 
-export interface InvoiceLineTotalsInput {
+export type InvoiceLineTotalsInput = {
   quantity: string
   unitPrice: string
   discountPercent: string
@@ -60,7 +60,7 @@ export function computeInvoiceTotals(items: InvoiceLineTotalsInput[]) {
   }
 }
 
-export interface BuildOptimisticInvoiceInput {
+export type BuildOptimisticInvoiceInput = {
   data: InvoiceDTO
   invoiceId?: string
   editingInvoice?: Invoice

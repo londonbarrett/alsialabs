@@ -13,7 +13,7 @@ import { useTranslations } from "next-intl"
 import { Fragment } from "react"
 import { useAssignmentDetailsForm } from "./use-assignment-details-form"
 
-interface AssignmentDetailsCellsProps {
+type AssignmentDetailsCellsProps = {
   taskId: string
   assignmentId: string
   cost: string

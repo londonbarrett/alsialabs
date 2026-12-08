@@ -38,7 +38,7 @@ import { createTaskArchiveAction } from "./task-archive-action"
 import { TaskAssigneeStack } from "./task-assignee-stack"
 import { TaskPrioritySelect } from "./task-priority-select"
 
-interface TasksTableProps {
+type TasksTableProps = {
   tasks: TaskWithAssignmentsDTO[]
   onPriorityChange: (taskId: string, priority: TaskPriorityDTO) => void
   onDelete: (taskId: string) => Promise<void>

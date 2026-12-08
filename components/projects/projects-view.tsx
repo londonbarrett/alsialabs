@@ -14,7 +14,7 @@ import { useState } from "react"
 import { ProjectCard } from "./project-card"
 import { ProjectDialog } from "./project-dialog"
 
-interface ProjectsViewProps {
+type ProjectsViewProps = {
   categories: { id: string; slug: string; name: string }[]
   owner: ProjectOwnerDTO
 }

@@ -24,7 +24,7 @@ const taskStatusColors: Record<string, string> = {
     "bg-slate-100 text-slate-600 dark:bg-slate-800/30 dark:text-slate-400",
 }
 
-interface TaskStatusSelectProps {
+type TaskStatusSelectProps = {
   status: TaskStatus
   allowedStatuses: readonly TaskStatus[]
   onStatusChange: (status: TaskStatus) => void

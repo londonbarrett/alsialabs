@@ -2,16 +2,16 @@ const GITHUB_API = 'https://api.github.com'
 const REPO = process.env.GITHUB_REPO || 'londonbarrett/alsialabs'
 const TOKEN = process.env.GITHUB_TOKEN
 
-export interface GitHubLabel {
+export type GitHubLabel = {
   name: string
   color: string
 }
 
-export interface GitHubUser {
+export type GitHubUser = {
   login: string
 }
 
-export interface GitHubIssue {
+export type GitHubIssue = {
   number: number
   title: string
   state: string

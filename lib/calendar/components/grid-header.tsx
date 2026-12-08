@@ -2,7 +2,7 @@ import { memo } from "react"
 import { cn } from "cn"
 import { capitalize, isToday } from "../util/date"
 
-interface GridHeaderProps {
+type GridHeaderProps = {
   days: Date[]
   locale: string
   onDateClick?: (date: Date) => void

@@ -2,7 +2,7 @@ import type { CalendarEventMeta } from "@/lib/types"
 
 export type CalendarView = "month" | "week" | "day"
 
-export interface CalendarEvent {
+export type CalendarEvent = {
   id: string
   title: string
   start: Date
@@ -15,7 +15,7 @@ export interface CalendarEvent {
   meta?: CalendarEventMeta
 }
 
-export interface CalendarLabels {
+export type CalendarLabels = {
   today: string
   month: string
   week: string
@@ -24,7 +24,7 @@ export interface CalendarLabels {
   allDay: string
 }
 
-export interface CalendarProps {
+export type CalendarProps = {
   events: CalendarEvent[]
   initialView?: CalendarView
   initialDate?: Date
@@ -46,12 +46,12 @@ export interface CalendarProps {
   className?: string
 }
 
-export interface CalendarVisibleRange {
+export type CalendarVisibleRange = {
   start: Date
   end: Date
 }
 
-export interface GridEventPosition {
+export type GridEventPosition = {
   event: CalendarEvent
   /** Pixel offset from the top of the day column. */
   top: number

@@ -8,7 +8,7 @@ import type { StoreApi } from "zustand"
 
 type StoreApiType<S, A> = StoreApi<OptimisticStore<S, A>>
 
-interface RunOptions<Result, A> {
+type RunOptions<Result, A> = {
   /**
    * Action applied on commit *after* the original pending action, e.g.
    * swap a temp entry for the real server-returned one via replaceTemp.

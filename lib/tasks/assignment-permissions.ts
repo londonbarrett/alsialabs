@@ -5,7 +5,7 @@ import {
 } from "@/actions/tasks/schemas"
 import { isTerminalStatus } from "@/lib/util/project-roles"
 
-interface AllowedAssignmentStatusesInput {
+type AllowedAssignmentStatusesInput = {
   isOwner: boolean
   isAdmin: boolean
   isCollaborator: boolean

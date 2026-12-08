@@ -5,7 +5,7 @@ import { MyTasksView } from "@/components/my-tasks/my-tasks-view"
 import { MyTasksProvider } from "@/components/my-tasks/my-tasks-provider"
 import { unwrapResponse } from "@/lib/util/unwrap"
 
-interface MyTasksPageProps {
+type MyTasksPageProps = {
   searchParams: Promise<{ view?: string }>
 }
 

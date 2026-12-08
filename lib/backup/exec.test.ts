@@ -67,7 +67,7 @@ function mockProbeMissing(): void {
   })
 }
 
-interface SpawnOutcome {
+type SpawnOutcome = {
   code?: number
   stdout?: string
   stderr?: string

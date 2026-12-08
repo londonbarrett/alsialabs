@@ -11,7 +11,7 @@ import { useState } from "react"
 
 const activityTypes = ["call", "email", "meeting", "note"] as const
 
-interface LogActivityDialogProps {
+type LogActivityDialogProps = {
   clientId: string
   open: boolean
   onOpenChange: (open: boolean) => void

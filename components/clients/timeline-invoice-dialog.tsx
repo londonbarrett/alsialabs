@@ -8,7 +8,7 @@ import type { SettleResult } from "@/lib/types"
 import { useTimelineActions } from "@/stores/timeline/use-timeline-actions"
 import { useTranslations } from "next-intl"
 
-interface TimelineInvoiceDialogProps {
+type TimelineInvoiceDialogProps = {
   clientId: string
   open: boolean
   onOpenChange: (open: boolean) => void

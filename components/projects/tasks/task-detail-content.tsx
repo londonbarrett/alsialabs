@@ -31,7 +31,7 @@ import { AssignmentPageLoader } from "./assignment-page-loader"
 import { TaskAssigneeStack } from "./task-assignee-stack"
 import { taskPriorityColors } from "./task-priority-select"
 
-interface TaskDetailContentProps {
+type TaskDetailContentProps = {
   task: TaskWithAssignmentsDTO
   assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
   onStatusChange: (

@@ -2,7 +2,7 @@ import { ProjectTasksProvider } from "@/components/projects/tasks/project-tasks-
 import { getTasks } from "@/actions/tasks"
 import { unwrapResponse } from "@/lib/util/unwrap"
 
-interface Props {
+type Props = {
   children: React.ReactNode
   modal: React.ReactNode
   params: Promise<{ id: string }>

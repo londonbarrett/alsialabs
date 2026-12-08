@@ -28,7 +28,7 @@ import { createTaskArchiveAction } from "./task-archive-action"
 import { TaskAssigneeStack } from "./task-assignee-stack"
 import { taskPriorityColors } from "./task-priority-select"
 
-interface TaskListItemProps {
+type TaskListItemProps = {
   task: TaskWithAssignmentsDTO
   onDelete: (taskId: string) => Promise<void>
   onEdit: (task: TaskWithAssignmentsDTO) => void

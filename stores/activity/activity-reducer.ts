@@ -6,13 +6,13 @@ import type {
 } from "@/lib/drizzle/schema"
 
 /** One expanded inactive-client row: its own slice of the client's timeline. */
-export interface ClientActivityList {
+export type ClientActivityList = {
   entries: ClientTimelineEntryDTO[]
   hasMore: boolean
   loaded: boolean
 }
 
-export interface ActivityState {
+export type ActivityState = {
   /** Every reminder across every client, active and completed. */
   reminders: ReminderRecordDTO[]
   /** Keyed by clientId, and only for rows that have been expanded. */

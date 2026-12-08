@@ -5,7 +5,7 @@ import { useProjectTasksActions } from "@/stores/project-tasks/use-project-tasks
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 
-interface AssignmentDetailsValues {
+type AssignmentDetailsValues = {
   cost: string
   comment: string
   status: TaskStatus
@@ -40,7 +40,7 @@ function sameBaseline(a: AcceptedBaseline, b: AcceptedBaseline): boolean {
   )
 }
 
-export interface UseAssignmentDetailsFormParams {
+export type UseAssignmentDetailsFormParams = {
   projectId: string
   taskId: string
   assignmentId: string
@@ -53,7 +53,7 @@ export interface UseAssignmentDetailsFormParams {
   isCurrentSession?: (session: number) => boolean
 }
 
-interface UseAssignmentDetailsFormResult {
+type UseAssignmentDetailsFormResult = {
   values: AssignmentDetailsValues
   setField(name: "cost" | "comment" | "status", value: string): void
   isDirty: boolean

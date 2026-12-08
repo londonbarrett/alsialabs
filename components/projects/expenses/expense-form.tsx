@@ -15,7 +15,7 @@ import type { ExpenseWithCategoryDTO } from "@/actions/expenses/schemas"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 
-interface ExpenseFormProps {
+type ExpenseFormProps = {
   expense?: ExpenseWithCategoryDTO
   projectId: string
   categories: { id: string; slug: string; name: string }[]

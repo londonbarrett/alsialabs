@@ -16,7 +16,7 @@ import { unwrapResponse } from "@/lib/util/unwrap"
 import type { Category } from "@/lib/drizzle/schema"
 import { toast } from "sonner"
 
-interface CategoryFormProps {
+type CategoryFormProps = {
   category?: Category
   taxonomyId: string
   onSuccess: () => void
