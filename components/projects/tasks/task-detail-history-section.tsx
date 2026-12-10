@@ -18,10 +18,13 @@ import { TaskAssignmentRow } from "./task-assignment-row"
 
 type TaskDetailHistorySectionProps = {
   task: TaskWithAssignmentsDTO
-  /** First page, loaded by the detail route's server component. */
-  assignmentPage: TaskAssignmentHistoryDTO
+  /** First page, loaded by the detail route's server component. A client-only
+   * host may omit it — the list then fetches page 0 on mount. */
+  assignmentPage?: TaskAssignmentHistoryDTO
   /** Sorted ids of the store's rows; a membership change restarts paging. */
   historySignature: string
+  /** Spending view: the query omits open rows, so only terminal ones show. */
+  terminalOnly?: boolean
   onStatusChange: (
     taskId: string,
     assignmentId: string,
@@ -30,7 +33,10 @@ type TaskDetailHistorySectionProps = {
 }
 
 /** Occurrence date, newest first; rows without a date go last. */
-function byDateDesc(a: TaskAssignmentDTO, b: TaskAssignmentDTO): number {
+function byDateDesc(
+  a: TaskAssignmentDTO,
+  b: TaskAssignmentDTO
+): number {
   const time = (row: TaskAssignmentDTO): number => {
     if (!row.startDate) return Number.NEGATIVE_INFINITY
     const value =
@@ -54,17 +60,22 @@ export function TaskDetailHistorySection({
   task,
   assignmentPage,
   historySignature,
+  terminalOnly = false,
   onStatusChange,
 }: TaskDetailHistorySectionProps) {
   const t = useTranslations()
   const { projectId } = useProjectContextState()
   const { loadAssignmentHistory } = useProjectTasksActions()
   const [displayed, setDisplayed] = useState<TaskAssignmentDTO[]>(
-    () => assignmentPage.assignments
+    () => assignmentPage?.assignments ?? []
   )
   const [visibleCount, setVisibleCount] = useState(DETAIL_PAGE_SIZE)
-  const [fetchedCount, setFetchedCount] = useState(DETAIL_PAGE_SIZE)
-  const [hasMore, setHasMore] = useState(assignmentPage.hasMore)
+  const [fetchedCount, setFetchedCount] = useState(
+    assignmentPage ? DETAIL_PAGE_SIZE : 0
+  )
+  const [hasMore, setHasMore] = useState(
+    assignmentPage?.hasMore ?? true
+  )
   const [loading, setLoading] = useState(false)
   const [seenSignature, setSeenSignature] = useState(historySignature)
   const signatureRef = useRef(historySignature)
@@ -85,9 +96,9 @@ export function TaskDetailHistorySection({
   const [absorbedIds, setAbsorbedIds] = useState<ReadonlySet<string>>(
     () => new Set()
   )
-  // The route already did this fetch. Only a later membership change should
-  // re-fetch from offset 0.
-  const seededRef = useRef(true)
+  // The route already did this fetch when it supplied a page. A client-only
+  // host has no seed, so its mount effect fetches from offset 0 instead.
+  const seededRef = useRef(Boolean(assignmentPage))
   const [prevOpenIds, setPrevOpenIds] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -114,7 +125,7 @@ export function TaskDetailHistorySection({
           task.id,
           offset,
           DETAIL_PAGE_SIZE,
-          true
+          !terminalOnly
         )
         // Stale-response discard: membership moved while this was in flight.
         if (signatureRef.current !== startSignature) return
@@ -123,7 +134,9 @@ export function TaskDetailHistorySection({
           const seen = new Set(prev.map((row) => row.id))
           return [
             ...prev,
-            ...withSaved(page.assignments).filter((row) => !seen.has(row.id)),
+            ...withSaved(page.assignments).filter(
+              (row) => !seen.has(row.id)
+            ),
           ]
         })
         setFetchedCount(offset + DETAIL_PAGE_SIZE)
@@ -132,7 +145,7 @@ export function TaskDetailHistorySection({
         return
       }
     },
-    [loadAssignmentHistory, projectId, task.id, withSaved]
+    [loadAssignmentHistory, projectId, task.id, terminalOnly, withSaved]
   )
 
   // The first page comes from the server. Skip the mount fetch; only a
@@ -153,9 +166,13 @@ export function TaskDetailHistorySection({
           task.id,
           0,
           DETAIL_PAGE_SIZE,
-          true
+          !terminalOnly
         )
-        if (cancelled || signatureRef.current !== startSignature || !page) {
+        if (
+          cancelled ||
+          signatureRef.current !== startSignature ||
+          !page
+        ) {
           return
         }
         setDisplayed(withSaved(page.assignments))
@@ -168,7 +185,14 @@ export function TaskDetailHistorySection({
     return () => {
       cancelled = true
     }
-  }, [loadAssignmentHistory, projectId, task.id, historySignature, withSaved])
+  }, [
+    loadAssignmentHistory,
+    projectId,
+    task.id,
+    historySignature,
+    terminalOnly,
+    withSaved,
+  ])
 
   // Open→terminal absorption: a row that was open last render and is
   // terminal in the store now replaces its older copy in displayed (the
@@ -181,7 +205,9 @@ export function TaskDetailHistorySection({
   const freshlyClosed = task.assignments.filter(
     (row) => !isOpenAssignment(row) && prevOpenIds.has(row.id)
   )
-  const toAbsorb = freshlyClosed.filter((row) => !absorbedIds.has(row.id))
+  const toAbsorb = freshlyClosed.filter(
+    (row) => !absorbedIds.has(row.id)
+  )
   if (toAbsorb.length > 0) {
     setAbsorbedIds(
       (prev) => new Set([...prev, ...toAbsorb.map((row) => row.id)])
@@ -189,7 +215,9 @@ export function TaskDetailHistorySection({
     const absorbedById = new Map(toAbsorb.map((row) => [row.id, row]))
     setDisplayed((prev) => [
       ...prev.map((row) => absorbedById.get(row.id) ?? row),
-      ...toAbsorb.filter((row) => !prev.some((item) => item.id === row.id)),
+      ...toAbsorb.filter(
+        (row) => !prev.some((item) => item.id === row.id)
+      ),
     ])
   }
   if (
@@ -209,8 +237,10 @@ export function TaskDetailHistorySection({
   const merged = [...byId.values()]
 
   const open = merged.filter(isOpenAssignment).sort(byDateDesc)
-  const closed = merged.filter((row) => !isOpenAssignment(row)).sort(byDateDesc)
-  const rows = [...open, ...closed]
+  const closed = merged
+    .filter((row) => !isOpenAssignment(row))
+    .sort(byDateDesc)
+  const rows = terminalOnly ? closed : [...open, ...closed]
   const visible = rows.slice(0, visibleCount)
 
   // A fetched history row is not in the store, so the store's optimistic

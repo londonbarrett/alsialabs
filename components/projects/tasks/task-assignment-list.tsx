@@ -9,7 +9,10 @@ import { TaskDetailHistorySection } from "./task-detail-history-section"
 
 type TaskAssignmentListProps = {
   task: TaskWithAssignmentsDTO
-  assignmentPage: TaskAssignmentHistoryDTO
+  /** Omit for a client-only host; the list then fetches its first page. */
+  assignmentPage?: TaskAssignmentHistoryDTO
+  /** Spending view: the query omits open rows, so only terminal ones show. */
+  terminalOnly?: boolean
   onStatusChange: (
     taskId: string,
     assignmentId: string,
@@ -25,6 +28,7 @@ type TaskAssignmentListProps = {
 export function TaskAssignmentList({
   task,
   assignmentPage,
+  terminalOnly = false,
   onStatusChange,
 }: TaskAssignmentListProps) {
   const historySignature = task.assignments
@@ -37,6 +41,7 @@ export function TaskAssignmentList({
       task={task}
       assignmentPage={assignmentPage}
       historySignature={historySignature}
+      terminalOnly={terminalOnly}
       onStatusChange={onStatusChange}
     />
   )

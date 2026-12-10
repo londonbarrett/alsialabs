@@ -115,15 +115,25 @@ export function ProjectExpenses({ categories }: ProjectExpensesProps) {
       type: "task" as const,
       task,
       date: task.createdAt
-        ? formatRowDate(new Date(task.createdAt), locale, project.timeZone)
+        ? formatRowDate(
+            new Date(task.createdAt),
+            locale,
+            project.timeZone
+          )
         : "—",
-      sortDate: task.createdAt ? new Date(task.createdAt).toISOString() : "",
+      sortDate: task.createdAt
+        ? new Date(task.createdAt).toISOString()
+        : "",
     })),
     ...expenses.map((expense) => ({
       key: expense.id,
       type: "expense" as const,
       expense,
-      date: formatRowDate(expense.expenseDate, locale, project.timeZone),
+      date: formatRowDate(
+        expense.expenseDate,
+        locale,
+        project.timeZone
+      ),
       sortDate: expense.expenseDate,
     })),
     ...invoices.map((invoice) => ({
@@ -194,10 +204,10 @@ export function ProjectExpenses({ categories }: ProjectExpensesProps) {
         {hasItems ? (
           <>
             <ExpensesTable
+              projectId={projectId}
               rows={rows}
               canEdit={canEdit}
               canDelete={canDelete}
-              timeZone={project.timeZone}
               onEditExpense={openEdit}
               onDeleteExpense={handleDeleteExpense}
               onUnbindInvoice={handleUnbindInvoice}

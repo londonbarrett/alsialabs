@@ -27,7 +27,9 @@ type TaskAssignmentRowProps = {
   task: TaskWithAssignmentsDTO
   assignment: TaskAssignmentDTO
   /** Lets the list apply saved fields to rows the store does not hold. */
-  onSaved?: (saved: Pick<TaskAssignmentDTO, "id" | "cost" | "comment">) => void
+  onSaved?: (
+    saved: Pick<TaskAssignmentDTO, "id" | "cost" | "comment">
+  ) => void
   onStatusChange: (
     taskId: string,
     assignmentId: string,
@@ -49,8 +51,14 @@ export function TaskAssignmentRow({
 }: TaskAssignmentRowProps) {
   const t = useTranslations()
   const locale = useLocale()
-  const { projectId, project, currentUserId, isOwner, isAdmin, isCollaborator } =
-    useProjectContextState()
+  const {
+    projectId,
+    project,
+    currentUserId,
+    isOwner,
+    isAdmin,
+    isCollaborator,
+  } = useProjectContextState()
   const [editing, setEditing] = useState(false)
   // The row owns the edit lifecycle; the form gets a session id so a save
   // resolving after a newer Edit click cannot reset that newer form.
@@ -163,7 +171,10 @@ export function TaskAssignmentRow({
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <Avatar size="sm" className="border-2 border-background">
-            <AvatarImage src={assignment.userImage ?? undefined} alt="" />
+            <AvatarImage
+              src={assignment.userImage ?? undefined}
+              alt=""
+            />
             <AvatarFallback>
               {(assignment.userName || assignment.userEmail || "")
                 .slice(0, 2)
@@ -205,15 +216,13 @@ export function TaskAssignmentRow({
           </span>
         )}
       </div>
-      {allowedStatuses ? (
-        openForm
-      ) : editing ? (
-        closedForm
-      ) : terminal ? (
-        closedDetails
-      ) : (
-        readOnlyDetails
-      )}
+      {allowedStatuses
+        ? openForm
+        : editing
+          ? closedForm
+          : terminal
+            ? closedDetails
+            : readOnlyDetails}
     </li>
   )
 }
