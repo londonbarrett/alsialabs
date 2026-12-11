@@ -5,6 +5,7 @@ import type {
   TaskStatus,
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
+import { ActionMenu } from "@/components/common/action-menu"
 import { Money } from "@/components/common/money"
 import {
   Avatar,
@@ -12,11 +13,11 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import type { MenuAction } from "@/lib/types"
 import { isTerminalStatus } from "@/lib/util/project-roles"
 import { formatAssignmentDueDate } from "@/lib/util/tasks"
 import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
-import { CalendarDays, Pencil, Wallet } from "lucide-react"
+import { CalendarDays, RotateCcw, Wallet } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { useCallback, useRef, useState } from "react"
 import { getAllowedAssignmentStatuses } from "@/lib/tasks/assignment-permissions"
@@ -27,7 +28,9 @@ type TaskAssignmentRowProps = {
   task: TaskWithAssignmentsDTO
   assignment: TaskAssignmentDTO
   /** Lets the list apply saved fields to rows the store does not hold. */
-  onSaved?: (saved: Pick<TaskAssignmentDTO, "id" | "cost" | "comment">) => void
+  onSaved?: (
+    saved: Pick<TaskAssignmentDTO, "id" | "cost" | "comment">
+  ) => void
   onStatusChange: (
     taskId: string,
     assignmentId: string,
@@ -49,8 +52,14 @@ export function TaskAssignmentRow({
 }: TaskAssignmentRowProps) {
   const t = useTranslations()
   const locale = useLocale()
-  const { projectId, project, currentUserId, isOwner, isAdmin, isCollaborator } =
-    useProjectContextState()
+  const {
+    projectId,
+    project,
+    currentUserId,
+    isOwner,
+    isAdmin,
+    isCollaborator,
+  } = useProjectContextState()
   const [editing, setEditing] = useState(false)
   // The row owns the edit lifecycle; the form gets a session id so a save
   // resolving after a newer Edit click cannot reset that newer form.
@@ -107,28 +116,23 @@ export function TaskAssignmentRow({
     </div>
   )
 
-  const closedDetails = (
-    <div className="flex flex-col gap-2">
-      {assignment.comment && (
-        <span className="text-sm text-muted-foreground">
-          {assignment.comment}
-        </span>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {canReopen && (
-          <Button variant="outline" size="sm" onClick={handleReopen}>
-            {t("projects.tasks.reopen")}
-          </Button>
-        )}
-        {canEditCost && !editing && (
-          <Button variant="outline" size="sm" onClick={openEditor}>
-            <Pencil aria-hidden="true" />
-            {t("common.edit")}
-          </Button>
-        )}
-      </div>
-    </div>
-  )
+  const closedDetails = assignment.comment ? (
+    <span className="text-sm text-muted-foreground">
+      {assignment.comment}
+    </span>
+  ) : null
+
+  // Reopen belongs with the row's other actions, not in its detail rows.
+  const rowActions: MenuAction[] = canReopen
+    ? [
+        {
+          key: "reopen",
+          label: t("projects.tasks.reopen"),
+          icon: RotateCcw,
+          onClick: handleReopen,
+        },
+      ]
+    : []
 
   const openForm = (
     <AssignmentDetailsForm
@@ -163,7 +167,10 @@ export function TaskAssignmentRow({
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <Avatar size="sm" className="border-2 border-background">
-            <AvatarImage src={assignment.userImage ?? undefined} alt="" />
+            <AvatarImage
+              src={assignment.userImage ?? undefined}
+              alt=""
+            />
             <AvatarFallback>
               {(assignment.userName || assignment.userEmail || "")
                 .slice(0, 2)
@@ -181,13 +188,24 @@ export function TaskAssignmentRow({
             )}
           </span>
         </span>
+        {terminal && !editing && (canEditCost || canReopen) && (
+          <ActionMenu
+            entityName={
+              assignment.userName || assignment.userEmail || ""
+            }
+            onEdit={canEditCost ? openEditor : undefined}
+            canEdit={canEditCost}
+            canDelete={false}
+            actions={rowActions}
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {terminal && (
           <Badge className={taskStatusColors[assignment.status]}>
             {t(`projects.tasks.status.${assignment.status}`)}
           </Badge>
         )}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span
           aria-label={t("common.dueDate")}
           className="inline-flex items-center gap-1.5"
@@ -205,15 +223,13 @@ export function TaskAssignmentRow({
           </span>
         )}
       </div>
-      {allowedStatuses ? (
-        openForm
-      ) : editing ? (
-        closedForm
-      ) : terminal ? (
-        closedDetails
-      ) : (
-        readOnlyDetails
-      )}
+      {editing && terminal
+        ? closedForm
+        : allowedStatuses
+          ? openForm
+          : terminal
+            ? closedDetails
+            : readOnlyDetails}
     </li>
   )
 }

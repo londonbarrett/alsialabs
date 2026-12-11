@@ -60,15 +60,19 @@ export function ProjectView({ children }: ProjectViewProps) {
     },
   ]
 
-  // The tasks tab owns the nested detail route too, so its highlight is a
-  // prefix match; every other tab still matches its pathname exactly.
+  // Tasks and expenses own nested detail routes too, so their highlight is
+  // a prefix match; the other tabs still match their pathname exactly.
   const isSectionActive = (href: string) =>
     href === basePath
-      ? pathname === basePath || pathname.startsWith(`${basePath}/tasks/`)
-      : href === pathname
+      ? pathname === basePath ||
+        pathname.startsWith(`${basePath}/tasks/`)
+      : href === pathname ||
+        (href === `${basePath}/gastos` &&
+          pathname.startsWith(`${href}/`))
 
   const currentSection =
-    sections.find((section) => isSectionActive(section.href)) ?? sections[0]
+    sections.find((section) => isSectionActive(section.href)) ??
+    sections[0]
   const CurrentIcon = currentSection.icon
 
   function handleSectionChange(value: string | null) {
@@ -80,7 +84,9 @@ export function ProjectView({ children }: ProjectViewProps) {
     <div
       className={cn(
         "flex flex-1 flex-col gap-6 p-6",
-        currentSection.value === "tasks" && "pb-0 md:pb-6"
+        (currentSection.value === "tasks" ||
+          currentSection.value === "expenses") &&
+          "pb-0 md:pb-6"
       )}
     >
       <div className="flex items-center gap-4">
@@ -88,7 +94,7 @@ export function ProjectView({ children }: ProjectViewProps) {
           <Link
             href="/app/proyectos"
             data-slot="page-header-section"
-            className="inline-flex w-fit items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex w-fit items-center gap-1 text-xs font-medium tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" />
             {t("nav.proyectos")}
@@ -118,7 +124,9 @@ export function ProjectView({ children }: ProjectViewProps) {
               <Link
                 key={section.value}
                 href={section.href}
-                aria-current={isSectionActive(section.href) ? "page" : undefined}
+                aria-current={
+                  isSectionActive(section.href) ? "page" : undefined
+                }
                 className={cn(
                   "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap transition-all hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring",
                   isSectionActive(section.href)

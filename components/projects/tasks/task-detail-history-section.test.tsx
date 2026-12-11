@@ -7,7 +7,12 @@ import {
   DETAIL_PAGE_SIZE,
   TaskWithAssignmentsSchema,
 } from "@/actions/tasks/schemas"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -38,7 +43,11 @@ vi.mock("@/components/ui/button", () => ({
 }))
 vi.mock("@/components/ui/spinner", () => ({ Spinner: () => null }))
 vi.mock("./task-assignment-row", () => ({
-  TaskAssignmentRow: ({ assignment }: { assignment: TaskAssignmentDTO }) => (
+  TaskAssignmentRow: ({
+    assignment,
+  }: {
+    assignment: TaskAssignmentDTO
+  }) => (
     <li data-id={assignment.id} data-status={assignment.status}>
       {assignment.startDate?.toISOString()}
     </li>
@@ -69,7 +78,9 @@ function makeAssignment(
   }
 }
 
-function makeTask(assignments: TaskAssignmentDTO[]): TaskWithAssignmentsDTO {
+function makeTask(
+  assignments: TaskAssignmentDTO[]
+): TaskWithAssignmentsDTO {
   return TaskWithAssignmentsSchema.parse({
     id: "task-1",
     projectId: "project-1",
@@ -90,7 +101,8 @@ function makeTask(assignments: TaskAssignmentDTO[]): TaskWithAssignmentsDTO {
     assignments,
     assigneeIds: [],
     commentCount: 0,
-    closedCount: assignments.filter((row) => row.status === "done").length,
+    closedCount: assignments.filter((row) => row.status === "done")
+      .length,
   })
 }
 
@@ -116,7 +128,9 @@ describe("TaskDetailHistorySection", () => {
       />
     )
 
-    const ids = [...markup.matchAll(/data-id="([^"]+)"/g)].map((match) => match[1])
+    const ids = [...markup.matchAll(/data-id="([^"]+)"/g)].map(
+      (match) => match[1]
+    )
     expect(ids).toHaveLength(DETAIL_PAGE_SIZE)
     expect(ids.slice(0, 2)).toEqual(["open-new", "open-old"])
     expect(ids[2]).toBe("closed-22")
@@ -148,7 +162,9 @@ describe("TaskDetailHistorySection", () => {
       DETAIL_PAGE_SIZE
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "common.loadMore" }))
+    fireEvent.click(
+      screen.getByRole("button", { name: "common.loadMore" })
+    )
 
     await waitFor(() =>
       expect(mocks.loadAssignmentHistory).toHaveBeenCalledWith(
@@ -181,21 +197,27 @@ describe("TaskDetailHistorySection", () => {
     )
 
     expect(mocks.loadAssignmentHistory).not.toHaveBeenCalled()
-    expect([...container.querySelectorAll("[data-id]")].map((el) => el.getAttribute("data-id"))).toEqual([
-      "seed-open",
-      "seed-closed",
-    ])
+    expect(
+      [...container.querySelectorAll("[data-id]")].map((el) =>
+        el.getAttribute("data-id")
+      )
+    ).toEqual(["seed-open", "seed-closed"])
   })
 
   it("replaces a seeded open row with its committed terminal copy", () => {
-    const seed = { assignments: [makeAssignment("a1", "todo", 5)], hasMore: false }
+    const seed = {
+      assignments: [makeAssignment("a1", "todo", 5)],
+      hasMore: false,
+    }
     const props = (status: TaskAssignmentDTO["status"]) => ({
       task: makeTask([makeAssignment("a1", status, 5)]),
       assignmentPage: seed,
       historySignature: "same-membership",
       onStatusChange: vi.fn(),
     })
-    const { container, rerender } = render(<TaskDetailHistorySection {...props("todo")} />)
+    const { container, rerender } = render(
+      <TaskDetailHistorySection {...props("todo")} />
+    )
     rerender(<TaskDetailHistorySection {...props("done")} />)
 
     const row = container.querySelector("[data-id]")
@@ -219,13 +241,67 @@ describe("TaskDetailHistorySection", () => {
       />
     )
 
-    const rows = [...container.querySelectorAll("[data-id]")].map((el) => ({
-      id: el.getAttribute("data-id"),
-      status: el.getAttribute("data-status"),
-    }))
+    const rows = [...container.querySelectorAll("[data-id]")].map(
+      (el) => ({
+        id: el.getAttribute("data-id"),
+        status: el.getAttribute("data-status"),
+      })
+    )
     expect(rows).toEqual([
       { id: "a1", status: "in_progress" },
       { id: "fresh-close", status: "done" },
     ])
+  })
+
+  it("renders only terminal rows in spending mode", () => {
+    const markup = renderToStaticMarkup(
+      <TaskDetailHistorySection
+        task={makeTask([
+          makeAssignment("open", "todo", 9),
+          makeAssignment("done-1", "done", 5),
+          makeAssignment("done-2", "cancelled", 3),
+        ])}
+        assignmentPage={{ assignments: [], hasMore: false }}
+        historySignature="spending"
+        terminalOnly
+        onStatusChange={vi.fn()}
+      />
+    )
+
+    const ids = [...markup.matchAll(/data-id="([^"]+)"/g)].map(
+      (m) => m[1]
+    )
+    expect(ids).toEqual(["done-1", "done-2"])
+  })
+
+  it("fetches the first page on mount when no server seed is supplied", async () => {
+    mocks.loadAssignmentHistory.mockResolvedValue({
+      assignments: [makeAssignment("fetched", "done", 4)],
+      hasMore: false,
+    })
+
+    const { container } = render(
+      <TaskDetailHistorySection
+        task={makeTask([])}
+        historySignature="no-seed"
+        terminalOnly
+        onStatusChange={vi.fn()}
+      />
+    )
+
+    await waitFor(() => {
+      expect(
+        [...container.querySelectorAll("[data-id]")].map((el) =>
+          el.getAttribute("data-id")
+        )
+      ).toEqual(["fetched"])
+    })
+    expect(mocks.loadAssignmentHistory).toHaveBeenCalledWith(
+      "project-1",
+      "task-1",
+      0,
+      DETAIL_PAGE_SIZE,
+      false
+    )
   })
 })

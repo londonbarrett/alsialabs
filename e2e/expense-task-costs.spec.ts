@@ -44,7 +44,9 @@ async function createOneOffTask(
     .getByRole("menuitemcheckbox", { name: /user1@test\.local/ })
     .click()
   await dialog.getByRole("button", { name: "Continuar" }).click()
-  await dialog.getByLabel("Fecha de vencimiento").fill(toDateInput(new Date()))
+  await dialog
+    .getByLabel("Fecha de vencimiento")
+    .fill(toDateInput(new Date()))
   await dialog.getByRole("button", { name: "Crear Tarea" }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByText("Tarea creada")).toBeVisible({
@@ -54,7 +56,10 @@ async function createOneOffTask(
 }
 
 /** Creates a daily repeating task with an active schedule and one assignee. */
-async function createRepeatingTask(page: Page, name: string): Promise<void> {
+async function createRepeatingTask(
+  page: Page,
+  name: string
+): Promise<void> {
   await page.getByRole("button", { name: "Agregar Tarea" }).click()
   const dialog = page.getByRole("dialog", { name: "Agregar Tarea" })
   await dialog.getByLabel("Nombre de la tarea").fill(name)
@@ -63,9 +68,13 @@ async function createRepeatingTask(page: Page, name: string): Promise<void> {
     .getByRole("menuitemcheckbox", { name: /user1@test\.local/ })
     .click()
   await dialog.getByRole("button", { name: "Continuar" }).click()
-  await dialog.getByRole("switch", { name: "Repetir esta tarea" }).click()
+  await dialog
+    .getByRole("switch", { name: "Repetir esta tarea" })
+    .click()
   await dialog.getByRole("switch", { name: "Todo el día" }).click()
-  await dialog.getByLabel("Fecha de inicio").fill(toDateInput(new Date()))
+  await dialog
+    .getByLabel("Fecha de inicio")
+    .fill(toDateInput(new Date()))
   await dialog
     .getByLabel("Fecha de vencimiento")
     .fill(toDateInput(daysFromNow(30)))
@@ -82,7 +91,10 @@ async function createRepeatingTask(page: Page, name: string): Promise<void> {
 }
 
 /** Closes the single open occurrence in the detail panel, spawning the next one. */
-async function closeOpenOccurrence(page: Page, detail: Locator): Promise<void> {
+async function closeOpenOccurrence(
+  page: Page,
+  detail: Locator
+): Promise<void> {
   const open = assignmentItem(detail, "user1@test.local").filter({
     has: page.getByRole("combobox"),
   })
@@ -126,39 +138,53 @@ test("task rows in expenses are read-only and count only closed assignments", as
   await page.goto(GASTOS_URL)
 
   // The task row is present, read-only, and reports the closed-only total.
-  const expenseRow = page.getByRole("row", { name: new RegExp(taskName) })
+  const expenseRow = page.getByRole("row", {
+    name: new RegExp(taskName),
+  })
   await expect(expenseRow).toBeVisible()
   await expect(expenseRow.getByRole("cell").nth(2)).toHaveText("$100")
-  // No ActionMenu: the only button is the assignments toggle.
+  // No ActionMenu and no expand toggle: one button opens the panel.
   await expect(
-    expenseRow.getByRole("button", { name: "Detalles de asignados" })
+    expenseRow.getByRole("button", { name: "Asignaciones" })
   ).toBeVisible()
   await expect(expenseRow.getByRole("button")).toHaveCount(1)
 
-  // Expanding shows one closed assignment: a Costo textbox and a status badge,
-  // but no status combobox and no task actions.
-  await expenseRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const closedRow = expenseRow.locator("xpath=following-sibling::tr[1]")
-  const costInput = closedRow.getByRole("textbox", { name: "Costo" })
-  await expect(costInput).toBeVisible()
-  await expect(closedRow).toContainText("Completado")
-  await expect(closedRow.getByRole("combobox")).toHaveCount(0)
-  await expect(
-    closedRow.getByRole("button", { name: "Reabrir" })
-  ).toHaveCount(0)
+  // The panel shows one closed assignment through the task tab's item list:
+  // a status badge and cost text, with no status combobox and no Reopen.
+  await expenseRow.getByText(taskName).click()
+  const panel = page.getByRole("dialog", {
+    name: taskName,
+    exact: true,
+  })
+  await expect(panel).toBeVisible({ timeout: 15_000 })
+  const item = panel.getByRole("listitem").first()
+  await expect(item).toContainText("Completado")
+  await expect(item.getByRole("combobox")).toHaveCount(0)
 
-  // Recosting the closed assignment moves the row amount and the footer total.
+  // Recosting uses the same labelled Edit form as the task tab.
+  await item.getByRole("button", { name: "Editar" }).click()
+  const costInput = item.getByRole("textbox", { name: "Costo" })
+  await expect(costInput).toBeVisible()
   await costInput.fill("150")
   await expect(costInput).toHaveValue("$150")
-  await closedRow.getByRole("button", { name: "Guardar" }).click()
+  await item.getByRole("button", { name: "Guardar" }).click()
+  await expect(item).toContainText("$150")
+  // The open panel reads the task from the store, so its own header follows
+  // the saved total too — not just the index row underneath the sheet.
+  await expect(
+    panel.locator('[data-slot="expense-panel-total"]')
+  ).toHaveText("$150", { timeout: 20_000 })
+  // The modal sheet hides the index from the accessibility tree; close it
+  // before reading the row and the header total.
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(page).toHaveURL(GASTOS_URL)
   await expect(expenseRow.getByRole("cell").nth(2)).toHaveText("$150", {
     timeout: 20_000,
   })
-  // The footer sums every row (expenses, paid invoices, and task closed
-  // totals). Other specs share this project, so assert the invariant at one
-  // snapshot: our $150 task is in the row sum and the footer equals that sum.
+  // The card header total sums every row (expenses, paid invoices, and task
+  // closed totals). Other specs share this project, so assert the invariant at
+  // one snapshot: our $150 task is in the row sum and the header equals it.
   const amountTexts = await page
     .getByRole("row")
     .filter({ has: page.getByRole("cell") })
@@ -171,18 +197,23 @@ test("task rows in expenses are read-only and count only closed assignments", as
       0
     )
   expect(rowSum).toBeGreaterThanOrEqual(150)
-  const footerText = (await page.getByText(/^Total:/).textContent()) ?? ""
-  const footerValue = Number(
-    (footerText.match(/\$([\d,.]+)/)?.[1] ?? "0").replace(/,/g, "")
+  const headerTotalText =
+    (await page
+      .locator('[data-slot="expense-header-total"]')
+      .textContent()) ?? ""
+  const headerTotal = Number(
+    (headerTotalText.match(/\$([\d,.]+)/)?.[1] ?? "0").replace(/,/g, "")
   )
-  expect(footerValue).toBe(rowSum)
+  expect(headerTotal).toBe(rowSum)
 
   // The combined save settles with the assignment-details toast.
   await expect(page.getByText("Comentario actualizado")).toBeVisible({
     timeout: 20_000,
   })
   await page.reload()
-  const reloadedRow = page.getByRole("row", { name: new RegExp(taskName) })
+  const reloadedRow = page.getByRole("row", {
+    name: new RegExp(taskName),
+  })
   await expect(reloadedRow).toBeVisible()
   await expect(reloadedRow.getByRole("cell").nth(2)).toHaveText("$150")
 })
@@ -203,7 +234,9 @@ test("zero-cost tasks still appear in expenses", async ({
   await closeOpenOccurrence(page, detail)
 
   await page.goto(GASTOS_URL)
-  const expenseRow = page.getByRole("row", { name: new RegExp(taskName) })
+  const expenseRow = page.getByRole("row", {
+    name: new RegExp(taskName),
+  })
   await expect(expenseRow).toBeVisible()
   await expect(expenseRow.getByRole("cell").nth(2)).toHaveText("$0")
 })
@@ -229,10 +262,10 @@ test("a repeating task's closed history is paginated in expenses", async ({
   page,
   signInAs,
 }) => {
-  // 11 closes (each a status write + successor spawn), two paginated
-  // fetches, and a recost: the shared dev server compiles routes on
-  // demand, so give the whole flow room under full-suite load.
-  test.setTimeout(180_000)
+  // 22 closes (each a status write + successor spawn), a second page fetch,
+  // and a recost: the shared dev server compiles routes on demand, so give
+  // the whole flow room under full-suite load.
+  test.setTimeout(240_000)
   const taskName = uniqueName("E2E expense repeat")
 
   await signInAs("user1")
@@ -253,51 +286,57 @@ test("a repeating task's closed history is paginated in expenses", async ({
   )
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(14)
 
-  // Close 11 occurrences through the task's route-driven panel. Every close
-  // spawns the next day's successor and is absorbed into the still-mounted
-  // history section, so the person rows grow by exactly one each time.
-  // Pinning the count (not just a toast) is what makes all 11 server closes
-  // certain — the proven pagination fixture in task-filter.spec.ts closes 11 too.
+  // Close 22 occurrences through the task's route-driven panel. Every close
+  // spawns the next day's successor. The detail list is capped at 20 rows, so
+  // pin the single open row rather than a growing count past the first page.
+  // 22 closes give the spending panel two pages of closed history.
   const detail = await openTaskFromTable(page, taskName)
   const person = repeatingPersonRows(detail)
   await expect(person).toHaveCount(1)
-  const open = openOccurrence(page, person)
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 22; i++) {
+    const open = openOccurrence(page, person).first()
     await open.evaluate((el) => el.scrollIntoView({ block: "center" }))
     await open.getByRole("combobox").click()
     await page.getByRole("option", { name: "Completado" }).click()
     await open.getByRole("button", { name: "Guardar" }).click()
-    await expect(person).toHaveCount(i + 2)
-    await expect(open).toHaveCount(1)
+    await expect(openOccurrence(page, person)).toHaveCount(1, {
+      timeout: 20_000,
+    })
   }
-  // Task-level terminal total (a server-side count) confirms 11 closes.
+  // Task-level terminal total (a server-side count) confirms 22 closes.
   // Close the panel to read the index: the modal sheet takes the table out
   // of the accessibility tree.
   await closeTaskDetail(page, detail)
-  await expect(taskRow).toContainText("11 cerradas")
+  await expect(taskRow).toContainText("22 cerradas")
 
   await page.goto(GASTOS_URL)
 
-  // Expanding shows only the latest closed assignment per assignee (at most
-  // one row here) plus Load more; older rows arrive on demand.
-  const expenseRow = page.getByRole("row", { name: new RegExp(taskName) })
+  // Like the task tab, the route loads the first 20 closed occurrences on the
+  // server; Load more fetches the remaining two.
+  const expenseRow = page.getByRole("row", {
+    name: new RegExp(taskName),
+  })
   await expect(expenseRow).toBeVisible()
   await expect(
     expenseRow.getByRole("cell").nth(3).getByLabel("Recurrente")
   ).toBeVisible()
   const rowText = (await expenseRow.textContent()) ?? ""
   expect(rowText).toContain("cerradas")
-  await expenseRow
-    .getByRole("button", { name: "Detalles de asignados" })
-    .click()
-  const closedCostRows = expenseRow
-    .locator("xpath=following-sibling::tr")
-    .filter({ has: page.getByRole("textbox", { name: "Costo" }) })
-  const loadMore = page.getByRole("button", { name: "Cargar más" })
   const amountCell = expenseRow.getByRole("cell").nth(2)
   await expect(amountCell).toHaveText("$0")
-  expect(await closedCostRows.count()).toBeLessThanOrEqual(1)
+
+  await expenseRow.getByText(taskName).click()
+  const panel = page.getByRole("dialog", {
+    name: taskName,
+    exact: true,
+  })
+  await expect(panel).toBeVisible({ timeout: 15_000 })
+  const items = panel.getByRole("listitem")
+  const loadMore = panel.getByRole("button", { name: "Cargar más" })
+  await expect(items).toHaveCount(20)
   await expect(loadMore).toBeVisible()
+  // A close still settling would change membership and discard the page.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
 
   // Hold the fetch so the spinner inside Load more is observable.
   let delayFirstPost = true
@@ -309,33 +348,37 @@ test("a repeating task's closed history is paginated in expenses", async ({
     await route.continue()
   })
   await loadMore.click()
-  await expect(loadMore.getByRole("status")).toBeVisible({ timeout: 5_000 })
+  await expect(loadMore.getByRole("status")).toBeVisible({
+    timeout: 5_000,
+  })
   await expect(page.getByText("Cargando...")).toHaveCount(0)
-  await expect(closedCostRows).toHaveCount(11, { timeout: 20_000 })
+  await expect(items).toHaveCount(22, { timeout: 20_000 })
   await expect(loadMore).toHaveCount(0)
 
-  // The oldest row can only have come from a Cargar más fetch — the slim
-  // store set is at most the newest-per-assignee row, never this one. It
-  // must expose an editable Costo textbox, and recosting it must move the
-  // server-authoritative task total by the delta: the recost action carries
-  // previousCost explicitly, so a fetched, non-store-backed row still counts.
+  // The oldest item can only have come from a Cargar más fetch — the slim
+  // store set is at most the newest-per-assignee row, never this one. Its
+  // shared Edit form must save the recost and keep the new values visible
+  // even though the fetched row is not in the store.
   const delta = 40
-  const fetchedRow = closedCostRows.last()
-  const fetchedCost = fetchedRow.getByRole("textbox", { name: "Costo" })
-  const fetchedNote = fetchedRow.getByRole("textbox", {
+  const fetchedItem = items.last()
+  await fetchedItem.getByRole("button", { name: "Editar" }).click()
+  const fetchedCost = fetchedItem.getByRole("textbox", {
+    name: "Costo",
+  })
+  const fetchedNote = fetchedItem.getByRole("textbox", {
     name: "Comentarios",
   })
   await expect(fetchedCost).toBeVisible()
   await fetchedCost.fill(String(delta))
   await fetchedNote.fill("Recost de historial")
   await expect(fetchedCost).toHaveValue(`$${delta}`)
-  await fetchedRow.getByRole("button", { name: "Guardar" }).click()
-  // This row lives in the panel's local `displayed` list, not the store, so
-  // its props never advance to the saved values. Both drafts must survive the
-  // save without a reload instead of snapping back to the old cost/note.
-  await expect(fetchedCost).toHaveValue(`$${delta}`)
-  await expect(fetchedNote).toHaveValue("Recost de historial")
-  // Pinned at "$0" above, so the total must now read the +40 delta.
+  await fetchedItem.getByRole("button", { name: "Guardar" }).click()
+  await expect(fetchedItem).toContainText(`$${delta}`)
+  await expect(fetchedItem).toContainText("Recost de historial")
+  // Close the sheet before reading the index again. Pinned at "$0" above,
+  // so the total must now read the +40 delta.
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
   await expect(amountCell).toHaveText(`$${delta}`, { timeout: 20_000 })
   await expect(page.getByText("Comentario actualizado")).toBeVisible({
     timeout: 20_000,

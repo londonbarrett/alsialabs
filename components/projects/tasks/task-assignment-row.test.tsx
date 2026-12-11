@@ -32,7 +32,9 @@ vi.mock("@/stores/project-context/use-project-context-state", () => ({
 }))
 
 vi.mock("@/components/ui/avatar", () => ({
-  Avatar: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Avatar: ({ children }: { children: React.ReactNode }) => (
+    <span>{children}</span>
+  ),
   AvatarImage: () => null,
   AvatarFallback: ({ children }: { children: React.ReactNode }) => (
     <span>{children}</span>
@@ -40,7 +42,31 @@ vi.mock("@/components/ui/avatar", () => ({
 }))
 
 vi.mock("@/components/common/money", () => ({
-  Money: ({ value }: { value: number | string }) => <span>{value}</span>,
+  Money: ({ value }: { value: number | string }) => (
+    <span>{value}</span>
+  ),
+}))
+vi.mock("@/components/common/action-menu", () => ({
+  ActionMenu: ({
+    onEdit,
+    canEdit,
+    actions,
+  }: {
+    onEdit?: () => void
+    canEdit?: boolean
+    actions?: { key: string; label: string; onClick?: () => void }[]
+  }) => (
+    <div data-slot="action-menu">
+      {canEdit && onEdit && (
+        <button onClick={onEdit}>common.edit</button>
+      )}
+      {actions?.map((action) => (
+        <button key={action.key} onClick={action.onClick}>
+          {action.label}
+        </button>
+      ))}
+    </div>
+  ),
 }))
 vi.mock("@/components/common/money-input", () => ({
   MoneyInput: ({ id }: { id?: string }) => <input id={id} />,
@@ -69,7 +95,9 @@ vi.mock("./use-assignment-details-form", () => ({
 
 import { TaskAssignmentRow } from "./task-assignment-row"
 
-function makeAssignment(status: TaskAssignmentDTO["status"]): TaskAssignmentDTO {
+function makeAssignment(
+  status: TaskAssignmentDTO["status"]
+): TaskAssignmentDTO {
   return {
     id: "assignment-1",
     taskId: "task-1",
@@ -87,7 +115,9 @@ function makeAssignment(status: TaskAssignmentDTO["status"]): TaskAssignmentDTO 
   }
 }
 
-function makeTask(recurrence: "daily" | null = null): TaskWithAssignmentsDTO {
+function makeTask(
+  recurrence: "daily" | null = null
+): TaskWithAssignmentsDTO {
   return TaskWithAssignmentsSchema.parse({
     id: "task-1",
     projectId: "project-1",
@@ -139,22 +169,33 @@ describe("TaskAssignmentRow", () => {
     expect(screen.getByLabelText("common.status")).toBeTruthy()
     expect(screen.getByLabelText("common.cost")).toBeTruthy()
     expect(screen.getByLabelText("common.comments")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "common.save" })).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: "common.save" })
+    ).toBeTruthy()
     expect(screen.getByLabelText("common.dueDate")).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "common.edit" })).toBeNull()
+    expect(
+      screen.queryByRole("button", { name: "common.edit" })
+    ).toBeNull()
   })
 
-  it("puts the closed row's cost beside the due date and Reopen before Edit in the last row", () => {
-    const { container } = renderRow("done")
+  it("puts the status badge first in the details row and offers Edit and Reopen in the menu", () => {
+    renderRow("done")
 
+    const badge = screen.getByText("projects.tasks.status.done")
     const due = screen.getByLabelText("common.dueDate")
     const cost = screen.getByLabelText("common.cost")
-    expect(due.parentElement?.contains(cost)).toBe(true)
-    expect(container.innerHTML.indexOf("projects.tasks.reopen")).toBeLessThan(
-      container.innerHTML.indexOf("common.edit")
-    )
-    const reopen = screen.getByRole("button", { name: "projects.tasks.reopen" })
-    expect(reopen.parentElement?.className).toContain("justify-end")
+    const detailsRow = due.parentElement
+    expect(detailsRow?.contains(badge)).toBe(true)
+    expect(detailsRow?.contains(cost)).toBe(true)
+    expect(
+      badge.compareDocumentPosition(due) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+
+    const menu = document.querySelector('[data-slot="action-menu"]')
+    expect(menu?.textContent).toContain("common.edit")
+    expect(menu?.textContent).toContain("projects.tasks.reopen")
+    expect(detailsRow?.textContent).not.toContain("projects.tasks.reopen")
   })
 
   it("opens a closed row's cost/note form with Cancel and Save", () => {
@@ -166,17 +207,27 @@ describe("TaskAssignmentRow", () => {
 
     expect(container.querySelector("form")).not.toBeNull()
     expect(screen.queryByLabelText("common.status")).toBeNull()
-    expect(screen.getByRole("button", { name: "common.cancel" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "common.save" })).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: "common.cancel" })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: "common.save" })
+    ).toBeTruthy()
 
-    fireEvent.click(screen.getByRole("button", { name: "common.cancel" }))
+    fireEvent.click(
+      screen.getByRole("button", { name: "common.cancel" })
+    )
     expect(container.querySelector("form")).toBeNull()
     expect(ctx.cancel).toHaveBeenCalled()
   })
 
   it("closes the edit form before the save request settles", async () => {
     let resolveSave!: (value: unknown) => void
-    ctx.save.mockReturnValue(new Promise((resolve) => { resolveSave = resolve }))
+    ctx.save.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve
+      })
+    )
     const { container } = renderRow("done")
     fireEvent.click(screen.getByRole("button", { name: "common.edit" }))
     fireEvent.click(screen.getByRole("button", { name: "common.save" }))
@@ -190,7 +241,11 @@ describe("TaskAssignmentRow", () => {
   it("never offers Reopen on a closed row of a repeating task", () => {
     renderRow("done", "daily")
 
-    expect(screen.queryByRole("button", { name: "projects.tasks.reopen" })).toBeNull()
-    expect(screen.getByRole("button", { name: "common.edit" })).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: "projects.tasks.reopen" })
+    ).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "common.edit" })
+    ).toBeTruthy()
   })
 })

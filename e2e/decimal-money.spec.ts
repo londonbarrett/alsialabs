@@ -75,7 +75,8 @@ test("an expense amount of 10.75 survives a reload", async ({
 
   await signInAs("user1")
   await page.goto(`${PROJECT_URL}/gastos`)
-  await page.getByRole("button", { name: "Agregar Gasto" }).click()
+  // The header and the empty state both offer the add control; use the header.
+  await page.getByRole("button", { name: "Agregar Gasto" }).first().click()
   const dialog = page.getByRole("dialog")
 
   await dialog.getByLabel("Descripción").fill(description)

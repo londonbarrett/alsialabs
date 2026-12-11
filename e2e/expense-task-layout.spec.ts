@@ -15,7 +15,7 @@ const TODAY_SHORT_MONTH = new Intl.DateTimeFormat("es-ES", {
   month: "short",
 }).format(new Date())
 
-test("expanded task rows keep the expenses table aligned", async ({
+test("a task's spending panel keeps the expenses table aligned", async ({
   page,
   signInAs,
 }) => {
@@ -33,10 +33,14 @@ test("expanded task rows keep the expenses table aligned", async ({
     .getByRole("menuitemcheckbox", { name: /user1@test\.local/ })
     .click()
   await dialog.getByRole("button", { name: "Continuar" }).click()
-  await dialog.getByLabel("Fecha de vencimiento").fill(toDateInput(new Date()))
+  await dialog
+    .getByLabel("Fecha de vencimiento")
+    .fill(toDateInput(new Date()))
   await dialog.getByRole("button", { name: "Crear Tarea" }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByText("Tarea creada")).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText("Tarea creada")).toBeVisible({
+    timeout: 20_000,
+  })
   await page.reload()
 
   // Close the assignment through the task's route-driven panel so the
@@ -51,32 +55,15 @@ test("expanded task rows keep the expenses table aligned", async ({
   })
 
   await page.goto(GASTOS_URL)
-  const expenseRow = page.getByRole("row", { name: new RegExp(taskName) })
-  const toggle = expenseRow.getByRole("button", {
-    name: "Detalles de asignados",
+  const expenseRow = page.getByRole("row", {
+    name: new RegExp(taskName),
   })
-
-  // The caret shares the Actions column with expense action menus, centered.
-  const actionCell = expenseRow.getByRole("cell").last()
-  await expect(actionCell.getByRole("button")).toHaveCount(1)
-  const caretOffset = await actionCell.evaluate(
-    (cell, button) => {
-      const cellBox = cell.getBoundingClientRect()
-      const buttonBox = (button as HTMLElement).getBoundingClientRect()
-      return Math.abs(
-        cellBox.left + cellBox.width / 2 - (buttonBox.left + buttonBox.width / 2)
-      )
-    },
-    await toggle.elementHandle()
-  )
-  expect(caretOffset).toBeLessThan(8)
-
-  // A collapsed caret offers the up-down list chevrons, plus a tooltip.
-  expect(await toggle.locator("svg").getAttribute("class")).toContain(
-    "list-chevrons-up-down"
-  )
-  await toggle.hover()
-  await expect(page.getByText("Mostrar asignaciones")).toBeVisible()
+  await expect(expenseRow).toBeVisible()
+  // No expand caret or ActionMenu: one button opens the spending panel.
+  await expect(
+    expenseRow.getByRole("button", { name: "Asignaciones" })
+  ).toBeVisible()
+  await expect(expenseRow.getByRole("button")).toHaveCount(1)
 
   // Actions column is centered, including its header.
   const headersAlign = await page.evaluate(() =>
@@ -85,7 +72,9 @@ test("expanded task rows keep the expenses table aligned", async ({
     )
   )
   expect(headersAlign.at(-1)).toBe("center")
-  expect(headersAlign.slice(1).every((value) => value === "center")).toBe(true)
+  expect(
+    headersAlign.slice(1).every((value) => value === "center")
+  ).toBe(true)
 
   const taskCellAlign = await expenseRow
     .getByRole("cell")
@@ -98,8 +87,12 @@ test("expanded task rows keep the expenses table aligned", async ({
   await expect(expenseRow.getByRole("cell").nth(3)).toContainText(
     TODAY_SHORT_MONTH
   )
-  await expect(expenseRow.getByRole("cell").nth(3)).not.toContainText("2026-")
-  await expect(expenseRow.getByRole("cell").nth(0)).toContainText("1 cerrada")
+  await expect(expenseRow.getByRole("cell").nth(3)).not.toContainText(
+    "2026-"
+  )
+  await expect(expenseRow.getByRole("cell").nth(0)).toContainText(
+    "1 cerrada"
+  )
 
   const sortDates = await page
     .locator("table tbody tr[data-sort-date]")
@@ -111,52 +104,52 @@ test("expanded task rows keep the expenses table aligned", async ({
   const widthsBefore = await expenseRow
     .getByRole("cell")
     .evaluateAll((cells) =>
-      cells.map((cell) => Math.round(cell.getBoundingClientRect().width))
+      cells.map((cell) =>
+        Math.round(cell.getBoundingClientRect().width)
+      )
     )
 
-  // Clicking anywhere on the task row expands it.
+  // Clicking anywhere on the task row opens its spending panel.
   await expenseRow.getByText(taskName).click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  expect(await toggle.locator("svg").getAttribute("class")).toContain(
-    "list-chevrons-down-up"
-  )
-  await toggle.hover()
-  await expect(page.getByText("Ocultar asignaciones")).toBeVisible()
-  const assignmentRow = expenseRow.locator("xpath=following-sibling::tr[1]")
-  const assignmentAlign = await assignmentRow
-    .getByRole("cell")
-    .evaluateAll((all) =>
-      all.slice(1, 3).map((cell) => getComputedStyle(cell).textAlign)
-    )
-  expect(assignmentAlign).toEqual(["center", "center"])
-  const cells = assignmentRow.getByRole("cell")
+  const panel = page.getByRole("dialog", {
+    name: taskName,
+    exact: true,
+  })
+  await expect(panel).toBeVisible({ timeout: 15_000 })
+  await expect(page).toHaveURL(/\/gastos\/[^/]+$/)
 
-  // Expanding must not resize any column.
-  const widthsAfter = await expenseRow
-    .getByRole("cell")
+  // The sheet is an overlay: opening it must not resize any column. Measure
+  // the index row by DOM, since the modal hides it from the a11y tree.
+  const widthsAfter = await page
+    .locator("tr[data-sort-date]")
+    .filter({ hasText: taskName })
+    .locator("td")
     .evaluateAll((cells) =>
-      cells.map((cell) => Math.round(cell.getBoundingClientRect().width))
+      cells.map((cell) =>
+        Math.round(cell.getBoundingClientRect().width)
+      )
     )
   expect(widthsAfter).toEqual(widthsBefore)
 
-  // Cost and the placeholder-labelled comment have their own cells; status
-  // sits under Tipo and the occurrence under Fecha.
-  const costCell = cells.nth(2)
-  const commentCell = cells.nth(3)
-  await expect(costCell.getByRole("textbox", { name: "Costo" })).toBeVisible()
+  // The panel reuses the task tab's item list: one <li> per closed
+  // occurrence, with the assignee, status badge, cost and date in the item.
+  const items = panel.getByRole("listitem")
+  await expect(items).toHaveCount(1)
+  const item = items.first()
+  await expect(item).toContainText("user1@test.local")
+  await expect(item).toContainText("Completado")
+  await expect(item).toContainText("$100")
+  await expect(item).toContainText(TODAY_SHORT_MONTH)
+  await expect(item).not.toContainText(":")
+
+  // Editing opens the same labelled cost/comment form as the task tab.
+  await item.getByRole("button", { name: "Editar" }).click()
   await expect(
-    commentCell.getByRole("textbox", { name: "Comentarios" })
+    item.getByRole("textbox", { name: "Costo" })
+  ).toBeVisible()
+  await expect(
+    item.getByRole("textbox", { name: "Comentarios" })
   ).toHaveAttribute("placeholder", "Comentarios")
-  await expect(cells.nth(1)).toContainText("Completado")
-  await expect(cells.nth(4)).toContainText(TODAY_SHORT_MONTH)
-  await expect(cells.nth(4)).not.toContainText(":")
 
-  // The cost input is 20px wider than the old 96px w-24.
-  const inputWidth = await cells
-    .nth(2)
-    .getByRole("textbox", { name: "Costo" })
-    .evaluate((el) => Math.round(el.getBoundingClientRect().width))
-  expect(inputWidth).toBeGreaterThanOrEqual(116)
-
-  await page.screenshot({ path: "/tmp/expense-task-expanded.png" })
+  await page.screenshot({ path: "/tmp/expense-task-panel.png" })
 })

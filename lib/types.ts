@@ -6,6 +6,8 @@
  * schemas in `actions/<domain>/schemas.ts`.
  */
 
+import type { ExpenseWithCategoryDTO } from "@/actions/expenses/schemas"
+import type { ProjectInvoiceDTO } from "@/actions/invoices/schemas"
 import type {
   TaskPriorityDTO,
   TaskWithAssignmentsDTO,
@@ -101,6 +103,37 @@ export type TaskCardActions = {
   onArchive: (taskId: string, closeAs: "done" | "cancelled") => void
   onUnarchive: (taskId: string) => void
   onComments: (task: TaskWithAssignmentsDTO) => void
+}
+
+/** One row of the expenses index, shared by its desktop table and mobile list. */
+export type ExpenseRow =
+  | {
+      key: string
+      type: "task"
+      task: TaskWithAssignmentsDTO
+      date: string
+      sortDate: string
+    }
+  | {
+      key: string
+      type: "expense"
+      expense: ExpenseWithCategoryDTO
+      date: string
+      sortDate: string
+    }
+  | {
+      key: string
+      type: "invoice"
+      invoice: ProjectInvoiceDTO
+      date: string
+      sortDate: string
+    }
+
+/** Row callbacks shared by the desktop table and mobile list presentations. */
+export type ExpenseCardActions = {
+  onEditExpense: (expense: ExpenseWithCategoryDTO) => void
+  onDeleteExpense: (expenseId: string) => void
+  onUnbindRequest: (invoice: ProjectInvoiceDTO) => void
 }
 
 export type MenuAction = {
