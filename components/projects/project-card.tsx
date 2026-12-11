@@ -65,8 +65,8 @@ const statusConfig: Record<
   archived: {
     label: "Archived",
     className:
-      "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400",
-    dot: "bg-gray-500",
+      "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-400",
+    dot: "bg-teal-500",
   },
 }
 
@@ -230,7 +230,9 @@ export function ProjectCard({ project, isPending }: ProjectCardProps) {
               <dt className="text-xs text-muted-foreground">
                 {t("common.timeZone")}
               </dt>
-              <dd className="truncate font-medium">{project.timeZone}</dd>
+              <dd className="truncate font-medium">
+                {project.timeZone}
+              </dd>
             </div>
           </div>
           <div className="col-span-2 flex items-center gap-2">

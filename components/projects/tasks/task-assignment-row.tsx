@@ -5,6 +5,7 @@ import type {
   TaskStatus,
   TaskWithAssignmentsDTO,
 } from "@/actions/tasks/schemas"
+import { ActionMenu } from "@/components/common/action-menu"
 import { Money } from "@/components/common/money"
 import {
   Avatar,
@@ -12,11 +13,11 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import type { MenuAction } from "@/lib/types"
 import { isTerminalStatus } from "@/lib/util/project-roles"
 import { formatAssignmentDueDate } from "@/lib/util/tasks"
 import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
-import { CalendarDays, Pencil, Wallet } from "lucide-react"
+import { CalendarDays, RotateCcw, Wallet } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { useCallback, useRef, useState } from "react"
 import { getAllowedAssignmentStatuses } from "@/lib/tasks/assignment-permissions"
@@ -115,28 +116,23 @@ export function TaskAssignmentRow({
     </div>
   )
 
-  const closedDetails = (
-    <div className="flex flex-col gap-2">
-      {assignment.comment && (
-        <span className="text-sm text-muted-foreground">
-          {assignment.comment}
-        </span>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {canReopen && (
-          <Button variant="outline" size="sm" onClick={handleReopen}>
-            {t("projects.tasks.reopen")}
-          </Button>
-        )}
-        {canEditCost && !editing && (
-          <Button variant="outline" size="sm" onClick={openEditor}>
-            <Pencil aria-hidden="true" />
-            {t("common.edit")}
-          </Button>
-        )}
-      </div>
-    </div>
-  )
+  const closedDetails = assignment.comment ? (
+    <span className="text-sm text-muted-foreground">
+      {assignment.comment}
+    </span>
+  ) : null
+
+  // Reopen belongs with the row's other actions, not in its detail rows.
+  const rowActions: MenuAction[] = canReopen
+    ? [
+        {
+          key: "reopen",
+          label: t("projects.tasks.reopen"),
+          icon: RotateCcw,
+          onClick: handleReopen,
+        },
+      ]
+    : []
 
   const openForm = (
     <AssignmentDetailsForm
@@ -192,13 +188,24 @@ export function TaskAssignmentRow({
             )}
           </span>
         </span>
+        {terminal && !editing && (canEditCost || canReopen) && (
+          <ActionMenu
+            entityName={
+              assignment.userName || assignment.userEmail || ""
+            }
+            onEdit={canEditCost ? openEditor : undefined}
+            canEdit={canEditCost}
+            canDelete={false}
+            actions={rowActions}
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {terminal && (
           <Badge className={taskStatusColors[assignment.status]}>
             {t(`projects.tasks.status.${assignment.status}`)}
           </Badge>
         )}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span
           aria-label={t("common.dueDate")}
           className="inline-flex items-center gap-1.5"
@@ -216,10 +223,10 @@ export function TaskAssignmentRow({
           </span>
         )}
       </div>
-      {allowedStatuses
-        ? openForm
-        : editing
-          ? closedForm
+      {editing && terminal
+        ? closedForm
+        : allowedStatuses
+          ? openForm
           : terminal
             ? closedDetails
             : readOnlyDetails}

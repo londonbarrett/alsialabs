@@ -1,5 +1,6 @@
 "use client"
 
+import { DestructiveDialog } from "@/components/common/destructive-dialog"
 import { Money } from "@/components/common/money"
 import { useHasPermission } from "@/components/common/permissions-provider"
 import { Button } from "@/components/ui/button"
@@ -12,7 +13,9 @@ import {
 import { Progress } from "@/components/ui/progress"
 import type { Expense } from "@/lib/drizzle/schema"
 import type { ExpenseWithCategoryDTO } from "@/actions/expenses/schemas"
+import type { ProjectInvoiceDTO } from "@/actions/invoices/schemas"
 import { sumMoney } from "@/lib/costs/delta"
+import type { ExpenseCardActions } from "@/lib/types"
 import { formatDueDate } from "@/lib/util/tasks"
 import { useExpensesActions } from "@/stores/expenses/use-expenses-actions"
 import { useExpensesState } from "@/stores/expenses/use-expenses-state"
@@ -23,6 +26,7 @@ import { Plus, Receipt, Wallet } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { useCallback, useState } from "react"
 import { ExpenseDialog } from "./expense-dialog"
+import { ExpensesCardMobile } from "./expenses-card-mobile"
 import { ExpensesTable } from "./expenses-table"
 
 type ProjectExpensesProps = {
@@ -62,6 +66,10 @@ export function ProjectExpenses({ categories }: ProjectExpensesProps) {
   const [editingExpense, setEditingExpense] = useState<
     ExpenseWithCategoryDTO | undefined
   >()
+  // One confirmation for both presentations, so the dialog text is never in
+  // the DOM twice (the hidden presentation is still mounted).
+  const [unbindTarget, setUnbindTarget] =
+    useState<ProjectInvoiceDTO | null>(null)
 
   function openNew() {
     setEditingExpense(undefined)
@@ -82,12 +90,21 @@ export function ProjectExpenses({ categories }: ProjectExpensesProps) {
     deleteExpense({ projectId, expenseId })
   }
 
-  const handleUnbindInvoice = useCallback(
-    (invoiceId: string) => {
-      unbindInvoice(invoiceId)
-    },
-    [unbindInvoice]
+  const requestUnbind = useCallback(
+    (invoice: ProjectInvoiceDTO) => setUnbindTarget(invoice),
+    []
   )
+  const confirmUnbind = useCallback(() => {
+    if (unbindTarget) unbindInvoice(unbindTarget.id)
+    setUnbindTarget(null)
+  }, [unbindTarget, unbindInvoice])
+  const cancelUnbind = useCallback(() => setUnbindTarget(null), [])
+
+  const actions: ExpenseCardActions = {
+    onEditExpense: openEdit,
+    onDeleteExpense: handleDeleteExpense,
+    onUnbindRequest: requestUnbind,
+  }
 
   function handleExpenseSubmit(data: Expense) {
     saveExpense({ data, categories, editingExpense })
@@ -146,22 +163,41 @@ export function ProjectExpenses({ categories }: ProjectExpensesProps) {
   ].sort((a, b) => b.sortDate.localeCompare(a.sortDate))
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center justify-between">
-          <span className="flex items-center gap-2">
+    <Card className="flex-1 rounded-none bg-transparent py-0 shadow-none ring-0 md:rounded-xl md:bg-card md:py-(--card-spacing) md:shadow-xs md:ring-1 md:ring-foreground/10">
+      <CardHeader className="px-0 md:px-(--card-spacing)">
+        <CardTitle className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <span className="col-start-1 hidden items-center gap-2 md:flex">
             <Receipt className="h-4 w-4" />
             {t("common.expenses")}
           </span>
-          {canEdit && (
-            <Button onClick={openNew} size="sm">
-              <Plus />
-              {t("projects.expenses.addExpense")}
-            </Button>
-          )}
+          <div className="col-start-3 flex items-center justify-end gap-3">
+            <span
+              data-slot="expense-header-total"
+              className="inline-flex items-center gap-1.5 text-sm font-medium tabular-nums"
+            >
+              <Wallet
+                className="h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="text-muted-foreground">
+                {t("common.total")}
+              </span>
+              <Money value={total} />
+            </span>
+            {canEdit && (
+              <Button
+                onClick={openNew}
+                size="sm"
+                className="hidden md:inline-flex"
+              >
+                <Plus data-icon="inline-start" />
+                {t("projects.expenses.addExpense")}
+              </Button>
+            )}
+          </div>
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col px-0 md:px-(--card-spacing)">
         {budgetNum > 0 && (
           <>
             <div className="mb-6 flex flex-col gap-2">
@@ -208,23 +244,44 @@ export function ProjectExpenses({ categories }: ProjectExpensesProps) {
               rows={rows}
               canEdit={canEdit}
               canDelete={canDelete}
-              onEditExpense={openEdit}
-              onDeleteExpense={handleDeleteExpense}
-              onUnbindInvoice={handleUnbindInvoice}
+              actions={actions}
             />
-            <div className="mt-4 flex justify-end">
-              <p className="text-sm text-muted-foreground">
-                {t("common.total")}: <Money value={total} />
-              </p>
-            </div>
+            <ExpensesCardMobile
+              projectId={projectId}
+              rows={rows}
+              canEdit={canEdit}
+              canDelete={canDelete}
+              canAdd={canEdit}
+              onAdd={openNew}
+              actions={actions}
+            />
           </>
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            {t("projects.expenses.noExpenses")}
-          </p>
+          <div
+            data-slot="expenses-empty"
+            className="flex flex-1 flex-col items-center gap-3 pt-8 text-center"
+          >
+            <p className="text-sm text-muted-foreground">
+              {t("projects.expenses.noExpenses")}
+            </p>
+            {canEdit && (
+              <Button onClick={openNew} size="sm">
+                <Plus data-icon="inline-start" />
+                {t("projects.expenses.addExpense")}
+              </Button>
+            )}
+          </div>
         )}
       </CardContent>
 
+      <DestructiveDialog
+        open={unbindTarget !== null}
+        title={t("myInvoices.unbindToProject")}
+        message={t("myInvoices.confirmUnbind")}
+        confirmLabel={t("myInvoices.unbind")}
+        onConfirm={confirmUnbind}
+        onCancel={cancelUnbind}
+      />
       <ExpenseDialog
         projectId={projectId}
         expense={editingExpense}

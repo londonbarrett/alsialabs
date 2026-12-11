@@ -91,7 +91,7 @@ export function BindProjectDialog({
                 <ItemTitle>
                   {project.name}
                   {project.categorySlug && (
-                    <Badge className="bg-gray-100 text-gray-800 dark:bg-gray-800/30 dark:text-gray-400">
+                    <Badge className="bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-400">
                       {t.has(`categoryNames.${project.categorySlug}`)
                         ? t(`categoryNames.${project.categorySlug}`)
                         : project.categoryName}

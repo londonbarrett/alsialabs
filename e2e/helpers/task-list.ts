@@ -85,7 +85,9 @@ export async function closeTaskDetail(
   page: Page,
   detail: Locator
 ): Promise<void> {
-  await page.keyboard.press("Escape")
+  // Escape is sometimes swallowed while a toast is settling; the sheet's
+  // explicit Close button is the reliable path.
+  await detail.getByRole("button", { name: "Close" }).click()
   await expect(detail).toBeHidden({ timeout: 15_000 })
   // Closing is a navigation: wait for the router to land back on the
   // project root so the next interaction starts from a settled index.

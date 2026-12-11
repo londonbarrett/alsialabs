@@ -142,6 +142,9 @@ test("total cost shows on the task row and in both My Tasks tabs", async ({
   // tab, where the cost must still be displayed.
   await signInAs("user1")
   await page.goto(PROJECT_URL)
+  await expect(
+    page.getByRole("row", { name: new RegExp(taskName) })
+  ).toBeVisible({ timeout: 15_000 })
   const detail = await openTaskFromTable(page, taskName)
   const collaborator = assignmentItem(detail, "user2@test.local")
   await collaborator.getByRole("combobox").click()

@@ -46,6 +46,28 @@ vi.mock("@/components/common/money", () => ({
     <span>{value}</span>
   ),
 }))
+vi.mock("@/components/common/action-menu", () => ({
+  ActionMenu: ({
+    onEdit,
+    canEdit,
+    actions,
+  }: {
+    onEdit?: () => void
+    canEdit?: boolean
+    actions?: { key: string; label: string; onClick?: () => void }[]
+  }) => (
+    <div data-slot="action-menu">
+      {canEdit && onEdit && (
+        <button onClick={onEdit}>common.edit</button>
+      )}
+      {actions?.map((action) => (
+        <button key={action.key} onClick={action.onClick}>
+          {action.label}
+        </button>
+      ))}
+    </div>
+  ),
+}))
 vi.mock("@/components/common/money-input", () => ({
   MoneyInput: ({ id }: { id?: string }) => <input id={id} />,
 }))
@@ -156,19 +178,24 @@ describe("TaskAssignmentRow", () => {
     ).toBeNull()
   })
 
-  it("puts the closed row's cost beside the due date and Reopen before Edit in the last row", () => {
-    const { container } = renderRow("done")
+  it("puts the status badge first in the details row and offers Edit and Reopen in the menu", () => {
+    renderRow("done")
 
+    const badge = screen.getByText("projects.tasks.status.done")
     const due = screen.getByLabelText("common.dueDate")
     const cost = screen.getByLabelText("common.cost")
-    expect(due.parentElement?.contains(cost)).toBe(true)
+    const detailsRow = due.parentElement
+    expect(detailsRow?.contains(badge)).toBe(true)
+    expect(detailsRow?.contains(cost)).toBe(true)
     expect(
-      container.innerHTML.indexOf("projects.tasks.reopen")
-    ).toBeLessThan(container.innerHTML.indexOf("common.edit"))
-    const reopen = screen.getByRole("button", {
-      name: "projects.tasks.reopen",
-    })
-    expect(reopen.parentElement?.className).toContain("justify-end")
+      badge.compareDocumentPosition(due) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+
+    const menu = document.querySelector('[data-slot="action-menu"]')
+    expect(menu?.textContent).toContain("common.edit")
+    expect(menu?.textContent).toContain("projects.tasks.reopen")
+    expect(detailsRow?.textContent).not.toContain("projects.tasks.reopen")
   })
 
   it("opens a closed row's cost/note form with Cancel and Save", () => {

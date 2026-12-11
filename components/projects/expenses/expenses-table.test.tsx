@@ -114,8 +114,11 @@ function renderTable(canEdit: boolean) {
       rows={rows()}
       canEdit={canEdit}
       canDelete={canEdit}
-      onEditExpense={vi.fn()}
-      onDeleteExpense={vi.fn()}
+      actions={{
+        onEditExpense: vi.fn(),
+        onDeleteExpense: vi.fn(),
+        onUnbindRequest: vi.fn(),
+      }}
     />
   )
 }

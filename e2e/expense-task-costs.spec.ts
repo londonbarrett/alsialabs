@@ -175,16 +175,16 @@ test("task rows in expenses are read-only and count only closed assignments", as
     panel.locator('[data-slot="expense-panel-total"]')
   ).toHaveText("$150", { timeout: 20_000 })
   // The modal sheet hides the index from the accessibility tree; close it
-  // before reading the row and the footer.
+  // before reading the row and the header total.
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
   await expect(page).toHaveURL(GASTOS_URL)
   await expect(expenseRow.getByRole("cell").nth(2)).toHaveText("$150", {
     timeout: 20_000,
   })
-  // The footer sums every row (expenses, paid invoices, and task closed
-  // totals). Other specs share this project, so assert the invariant at one
-  // snapshot: our $150 task is in the row sum and the footer equals that sum.
+  // The card header total sums every row (expenses, paid invoices, and task
+  // closed totals). Other specs share this project, so assert the invariant at
+  // one snapshot: our $150 task is in the row sum and the header equals it.
   const amountTexts = await page
     .getByRole("row")
     .filter({ has: page.getByRole("cell") })
@@ -197,12 +197,14 @@ test("task rows in expenses are read-only and count only closed assignments", as
       0
     )
   expect(rowSum).toBeGreaterThanOrEqual(150)
-  const footerText =
-    (await page.getByText(/^Total:/).textContent()) ?? ""
-  const footerValue = Number(
-    (footerText.match(/\$([\d,.]+)/)?.[1] ?? "0").replace(/,/g, "")
+  const headerTotalText =
+    (await page
+      .locator('[data-slot="expense-header-total"]')
+      .textContent()) ?? ""
+  const headerTotal = Number(
+    (headerTotalText.match(/\$([\d,.]+)/)?.[1] ?? "0").replace(/,/g, "")
   )
-  expect(footerValue).toBe(rowSum)
+  expect(headerTotal).toBe(rowSum)
 
   // The combined save settles with the assignment-details toast.
   await expect(page.getByText("Comentario actualizado")).toBeVisible({

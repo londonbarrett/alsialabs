@@ -10,13 +10,21 @@ import {
 // The list, the bottom-sheet detail and the floating add button are the
 // mobile presentation, so the whole spec runs at a phone viewport. Desktop
 // keeps the original table, which the table-driven specs exercise.
+
+/** Opens a closed row's action dropdown (the inline icons are desktop-only). */
+async function openAssignmentActions(assignment: Locator) {
+  await assignment
+    .getByRole("button", { name: /Acciones para/ })
+    .click()
+}
 test.use({ viewport: { width: 390, height: 844 } })
 
 /**
  * The roles project of the E2E seed (lib/drizzle/seed-e2e.ts) and the task
  * it holds.
  */
-const PROJECT_URL = "/app/proyectos/10000000-0000-4000-8000-000000000001"
+const PROJECT_URL =
+  "/app/proyectos/10000000-0000-4000-8000-000000000001"
 /** No other spec writes into this project, so it stays empty for the suite. */
 const EMPTY_PROJECT_URL =
   "/app/proyectos/10000000-0000-4000-8000-00000000000a"
@@ -53,7 +61,10 @@ function taskName(purpose: string): string {
 }
 
 /** Creates a daily repeating task with an active schedule and one assignee. */
-async function createRepeatingTask(page: Page, name: string): Promise<void> {
+async function createRepeatingTask(
+  page: Page,
+  name: string
+): Promise<void> {
   await page.locator('button.fixed[aria-label="Agregar Tarea"]').click()
   const dialog = page.getByRole("dialog", { name: "Agregar Tarea" })
   await dialog.getByLabel("Nombre de la tarea").fill(name)
@@ -62,9 +73,13 @@ async function createRepeatingTask(page: Page, name: string): Promise<void> {
     .getByRole("menuitemcheckbox", { name: /user1@test\.local/ })
     .click()
   await dialog.getByRole("button", { name: "Continuar" }).click()
-  await dialog.getByRole("switch", { name: "Repetir esta tarea" }).click()
+  await dialog
+    .getByRole("switch", { name: "Repetir esta tarea" })
+    .click()
   await dialog.getByRole("switch", { name: "Todo el día" }).click()
-  await dialog.getByLabel("Fecha de inicio").fill(toDateInput(new Date()))
+  await dialog
+    .getByLabel("Fecha de inicio")
+    .fill(toDateInput(new Date()))
   await dialog
     .getByLabel("Fecha de vencimiento")
     .fill(toDateInput(daysFromNow(30)))
@@ -144,11 +159,13 @@ async function clickTaskActionBehindSheet(
 ): Promise<void> {
   const clicked = await page.evaluate(
     ({ name, action }) => {
-      const link = Array.from(document.querySelectorAll("a")).find((a) =>
-        Array.from(a.querySelectorAll("span")).some(
-          (span) =>
-            span.children.length === 0 && span.textContent?.trim() === name
-        )
+      const link = Array.from(document.querySelectorAll("a")).find(
+        (a) =>
+          Array.from(a.querySelectorAll("span")).some(
+            (span) =>
+              span.children.length === 0 &&
+              span.textContent?.trim() === name
+          )
       )
       const row = link?.parentElement
       const button = row?.querySelector(
@@ -219,9 +236,9 @@ test.describe("the task list", () => {
       card.evaluate((el) => getComputedStyle(el).backgroundColor)
 
     await page.setViewportSize({ width: 390, height: 844 })
-    expect(await background(cardWith(taskItem(page, SEEDED_TASK)))).toBe(
-      "rgba(0, 0, 0, 0)"
-    )
+    expect(
+      await background(cardWith(taskItem(page, SEEDED_TASK)))
+    ).toBe("rgba(0, 0, 0, 0)")
 
     await page.setViewportSize({ width: 1280, height: 800 })
     expect(
@@ -238,7 +255,9 @@ test.describe("the task list", () => {
     const card = page
       .locator('[data-slot="card"]')
       .filter({ has: taskItem(page, SEEDED_TASK) })
-    const title = card.locator('[data-slot="card-title"] > span').first()
+    const title = card
+      .locator('[data-slot="card-title"] > span')
+      .first()
     const filter = card.getByRole("group")
     const fab = page.locator('button.fixed[aria-label="Agregar Tarea"]')
     const addLabel = page.locator('[data-slot="add-task-label"]')
@@ -249,7 +268,9 @@ test.describe("the task list", () => {
     await expect(fab).toBeVisible()
     await expect(addLabel).toBeVisible()
     await expect(item.getByRole("combobox")).toHaveCount(0)
-    await expect(item.locator('[data-slot="badge"]').first()).toBeVisible()
+    await expect(
+      item.locator('[data-slot="badge"]').first()
+    ).toBeVisible()
     const badgeOrder = await item
       .locator('[data-slot="task-badge-row"] [aria-label]')
       .evaluateAll((elements) =>
@@ -305,10 +326,14 @@ test.describe("the task list", () => {
     expect(itemBox).not.toBeNull()
     expect(
       Math.abs(
-        menuBox!.y + menuBox!.height / 2 - (titleBox!.y + titleBox!.height / 2)
+        menuBox!.y +
+          menuBox!.height / 2 -
+          (titleBox!.y + titleBox!.height / 2)
       )
     ).toBeLessThan(20)
-    expect(menuBox!.x + menuBox!.width).toBeGreaterThan(itemBox!.x + itemBox!.width - 16)
+    expect(menuBox!.x + menuBox!.width).toBeGreaterThan(
+      itemBox!.x + itemBox!.width - 16
+    )
     expect(menuBox!.height).toBeLessThan(40)
     const summaryBox = await item
       .locator('[data-slot="task-summary-row"]')
@@ -321,9 +346,9 @@ test.describe("the task list", () => {
     const box = await filter.boundingBox()
     const viewport = page.viewportSize()
     expect(box).not.toBeNull()
-    expect(Math.abs(box!.x + box!.width / 2 - viewport!.width / 2)).toBeLessThan(
-      2
-    )
+    expect(
+      Math.abs(box!.x + box!.width / 2 - viewport!.width / 2)
+    ).toBeLessThan(2)
 
     await page.setViewportSize({ width: 1280, height: 800 })
     // Desktop goes back to the original table: the list hides (with its
@@ -355,18 +380,24 @@ test.describe("the task list", () => {
     // of the list, below the fold until the user scrolls down.
     await expect(label).not.toBeInViewport()
 
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await page.evaluate(() =>
+      window.scrollTo(0, document.body.scrollHeight)
+    )
     await expect(label).toBeVisible()
     const labelBox = await label.boundingBox()
     const fabBox = await fab.boundingBox()
     expect(labelBox!.y + labelBox!.height).toBeLessThanOrEqual(300)
     expect(
       Math.abs(
-        labelBox!.y + labelBox!.height / 2 - (fabBox!.y + fabBox!.height / 2)
+        labelBox!.y +
+          labelBox!.height / 2 -
+          (fabBox!.y + fabBox!.height / 2)
       )
     ).toBeLessThan(6)
     // The label is green like the CTA and sits just left of it.
-    expect(await label.evaluate((el) => getComputedStyle(el).color)).toBe(
+    expect(
+      await label.evaluate((el) => getComputedStyle(el).color)
+    ).toBe(
       await fab.evaluate((el) => getComputedStyle(el).backgroundColor)
     )
     expect(labelBox!.x + labelBox!.width).toBeLessThan(fabBox!.x)
@@ -388,7 +419,9 @@ test.describe("the task list", () => {
     await expect(
       page.locator('button.fixed[aria-label="Agregar Tarea"]')
     ).toHaveCount(0)
-    await expect(page.locator('[data-slot="add-task-label"]')).toHaveCount(0)
+    await expect(
+      page.locator('[data-slot="add-task-label"]')
+    ).toHaveCount(0)
     await expect(
       page.getByRole("button", { name: "Abiertas" })
     ).toHaveCount(0)
@@ -405,7 +438,9 @@ test.describe("the task list", () => {
       Math.abs(box!.x + box!.width / 2 - page.viewportSize()!.width / 2)
     ).toBeLessThan(2)
     expect(box!.y).toBeLessThan(emptyBox!.y + 80)
-    const cardBox = await page.locator('[data-slot="card"]').boundingBox()
+    const cardBox = await page
+      .locator('[data-slot="card"]')
+      .boundingBox()
     expect(cardBox!.y + cardBox!.height).toBeGreaterThanOrEqual(
       page.viewportSize()!.height - 1
     )
@@ -416,17 +451,26 @@ test.describe("the task list", () => {
     ).toBeVisible()
   })
 
-  test("the archived view has no add controls", async ({ page, signInAs }) => {
+  test("the archived view has no add controls", async ({
+    page,
+    signInAs,
+  }) => {
     await signInAs("user1")
     // A project with tasks but no archived ones, so the filter is available.
-    await page.goto("/app/proyectos/10000000-0000-4000-8000-000000000007")
+    await page.goto(
+      "/app/proyectos/10000000-0000-4000-8000-000000000007"
+    )
     await page.getByRole("button", { name: "Archivadas" }).click()
 
-    await expect(page.getByText("Aún no hay tareas archivadas")).toBeVisible()
+    await expect(
+      page.getByText("Aún no hay tareas archivadas")
+    ).toBeVisible()
     await expect(
       page.locator('button.fixed[aria-label="Agregar Tarea"]')
     ).toHaveCount(0)
-    await expect(page.locator('[data-slot="add-task-label"]')).toHaveCount(0)
+    await expect(
+      page.locator('[data-slot="add-task-label"]')
+    ).toHaveCount(0)
     await expect(
       page.getByRole("button", { name: "Agregar Tarea" })
     ).toHaveCount(0)
@@ -442,15 +486,21 @@ test.describe("the task list", () => {
     const empty = page.locator('[data-slot="tasks-empty"]')
     await expect(empty).toBeVisible()
     const emptyBox = await empty.boundingBox()
-    const cardBox = await page.locator('[data-slot="card"]').boundingBox()
-    expect(emptyBox!.y + emptyBox!.height).toBeGreaterThan(cardBox!.y + cardBox!.height - 40)
+    const cardBox = await page
+      .locator('[data-slot="card"]')
+      .boundingBox()
+    expect(emptyBox!.y + emptyBox!.height).toBeGreaterThan(
+      cardBox!.y + cardBox!.height - 40
+    )
 
     const message = empty.locator("p")
     const button = empty.getByRole("button", { name: "Agregar Tarea" })
     await expect(button).toBeVisible()
     const messageBox = await message.boundingBox()
     const buttonBox = await button.boundingBox()
-    expect(buttonBox!.y).toBeGreaterThan(messageBox!.y + messageBox!.height)
+    expect(buttonBox!.y).toBeGreaterThan(
+      messageBox!.y + messageBox!.height
+    )
 
     await button.click()
     await expect(
@@ -494,7 +544,10 @@ test.describe("the task list", () => {
     await signInAs("user1")
     await page.goto(SEEDED_TASK_URL)
 
-    const detail = page.getByRole("dialog", { name: SEEDED_TASK, exact: true })
+    const detail = page.getByRole("dialog", {
+      name: SEEDED_TASK,
+      exact: true,
+    })
     await expect(detail).toBeVisible()
     await expect(detail).toContainText(SEEDED_TASK)
     await expect(page).toHaveURL(SEEDED_TASK_URL)
@@ -520,7 +573,10 @@ test.describe("the task list", () => {
     await page.reload()
 
     await expect(page).toHaveURL(SEEDED_TASK_URL)
-    const detail = page.getByRole("dialog", { name: SEEDED_TASK, exact: true })
+    const detail = page.getByRole("dialog", {
+      name: SEEDED_TASK,
+      exact: true,
+    })
     await expect(detail).toBeVisible()
     await expect(detail).toContainText(SEEDED_TASK)
   })
@@ -613,7 +669,9 @@ test.describe("the task detail", () => {
     const detail = await selectTask(page, name)
     const assignment = assignmentItem(detail, MANAGER_EMAIL)
     const cost = assignment.getByRole("textbox", { name: "Costo" })
-    const comment = assignment.getByRole("textbox", { name: "Comentarios" })
+    const comment = assignment.getByRole("textbox", {
+      name: "Comentarios",
+    })
     await expect(cost).toHaveValue("$100")
 
     await cost.fill("150")
@@ -660,12 +718,13 @@ test.describe("the task detail", () => {
 
     // A pending toast can intercept the edit form's Save click.
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
-    await assignment.getByRole("button", { name: "Editar" }).click()
+    await openAssignmentActions(assignment)
+    await page.getByRole("menuitem", { name: "Editar" }).click()
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toHaveCount(0)
     await assignment.getByRole("textbox", { name: "Costo" }).fill("250")
     // A toast may be crossing the button under full-suite load.
-    await assignment
-      .getByRole("button", { name: "Guardar" })
-      .click({ force: true })
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
+    await assignment.getByRole("button", { name: "Guardar" }).click()
 
     await expect(assignment).toBeVisible()
     await expect(assignment).toContainText("$250")
@@ -693,13 +752,17 @@ test.describe("the task detail", () => {
     await expect(closed).toHaveCount(1)
 
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
-    await closed.getByRole("button", { name: "Editar" }).click()
+    await openAssignmentActions(closed)
+    await page.getByRole("menuitem", { name: "Editar" }).click()
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toHaveCount(0)
     await closed.getByRole("textbox", { name: "Costo" }).fill("250")
     await closed.getByRole("button", { name: "Guardar" }).click()
 
     await expect(closed).toBeVisible()
     await expect(closed).toContainText("$250")
-    await expect(closed.getByRole("button", { name: "Guardar" })).toHaveCount(0)
+    await expect(
+      closed.getByRole("button", { name: "Guardar" })
+    ).toHaveCount(0)
   })
 
   test("a terminal assignment shows a badge and a reopen control, never a select", async ({
@@ -723,8 +786,9 @@ test.describe("the task detail", () => {
     // status select.
     await expect(assignment).toContainText("Completado")
     await expect(assignment.getByRole("combobox")).toHaveCount(0)
+    await openAssignmentActions(assignment)
     await expect(
-      assignment.getByRole("button", { name: "Reabrir" })
+      page.getByRole("menuitem", { name: "Reabrir" })
     ).toBeVisible()
   })
 
@@ -754,7 +818,9 @@ test.describe("the task detail", () => {
     for (let i = 0; i < 11; i++) {
       // A just-spawned successor can briefly overlap the row being closed.
       const current = open.first()
-      await current.evaluate((el) => el.scrollIntoView({ block: "center" }))
+      await current.evaluate((el) =>
+        el.scrollIntoView({ block: "center" })
+      )
       await current.getByRole("combobox").click()
       await page.getByRole("option", { name: "Completado" }).click()
       await current.getByRole("button", { name: "Guardar" }).click()
@@ -810,14 +876,17 @@ test.describe("the detail on a phone", () => {
 
     const scrollLocked = () =>
       page.evaluate(() => {
-        const html = getComputedStyle(document.documentElement).overflowY
+        const html = getComputedStyle(
+          document.documentElement
+        ).overflowY
         const body = getComputedStyle(document.body).overflowY
         return html === "hidden" || body === "hidden"
       })
     const scrollbarHidden = () =>
       page.evaluate(
         () =>
-          getComputedStyle(document.documentElement).scrollbarWidth === "none"
+          getComputedStyle(document.documentElement).scrollbarWidth ===
+          "none"
       )
     await expect.poll(scrollLocked).toBe(false)
     await expect.poll(scrollbarHidden).toBe(false)
@@ -854,7 +923,9 @@ test.describe("the route under a changing list", () => {
     expect(box!.x).toBeGreaterThan(1280 / 2)
     // The desktop index stays mounted behind the panel, showing the active
     // filter view's table (an empty view mounts none).
-    expect(await page.locator("table").count()).toBeGreaterThanOrEqual(1)
+    expect(await page.locator("table").count()).toBeGreaterThanOrEqual(
+      1
+    )
   })
 
   test("switching the visibility filter keeps the detail open", async ({
@@ -889,7 +960,9 @@ test.describe("the route under a changing list", () => {
     await selectTask(page, name)
     await clickTaskActionBehindSheet(page, name, "Archivar")
 
-    const confirm = page.getByRole("dialog", { name: "¿Archivar tarea?" })
+    const confirm = page.getByRole("dialog", {
+      name: "¿Archivar tarea?",
+    })
     await expect(confirm).toBeVisible()
     await confirm
       .getByRole("button", { name: "Marcar como finalizada" })
@@ -918,7 +991,9 @@ test.describe("the route under a changing list", () => {
 
     const confirm = page.getByRole("dialog", { name: "Eliminar" })
     await expect(confirm).toBeVisible()
-    await confirm.getByRole("button", { name: "Eliminar", exact: true }).click()
+    await confirm
+      .getByRole("button", { name: "Eliminar", exact: true })
+      .click()
 
     // The task is gone, so the route redirects to the project root with
     // replace: no orphan panel, no dead URL left behind.

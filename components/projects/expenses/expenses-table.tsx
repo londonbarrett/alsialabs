@@ -1,10 +1,6 @@
 "use client"
 
-import type { ExpenseWithCategoryDTO } from "@/actions/expenses/schemas"
-import type { ProjectInvoiceDTO } from "@/actions/invoices/schemas"
-import type { TaskWithAssignmentsDTO } from "@/actions/tasks/schemas"
 import { ActionMenu } from "@/components/common/action-menu"
-import { DestructiveDialog } from "@/components/common/destructive-dialog"
 import { Money } from "@/components/common/money"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -21,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import type { ExpenseCardActions, ExpenseRow } from "@/lib/types"
 import { cn } from "cn"
 import {
   ListChecks,
@@ -31,39 +28,14 @@ import {
 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
-import { type KeyboardEvent, useCallback, useState } from "react"
-
-type CombinedExpenseRow =
-  | {
-      key: string
-      type: "task"
-      task: TaskWithAssignmentsDTO
-      date: string
-      sortDate: string
-    }
-  | {
-      key: string
-      type: "expense"
-      expense: ExpenseWithCategoryDTO
-      date: string
-      sortDate: string
-    }
-  | {
-      key: string
-      type: "invoice"
-      invoice: ProjectInvoiceDTO
-      date: string
-      sortDate: string
-    }
+import { type KeyboardEvent, useCallback } from "react"
 
 type ExpensesTableProps = {
   projectId: string
-  rows: CombinedExpenseRow[]
+  rows: ExpenseRow[]
   canEdit: boolean
   canDelete: boolean
-  onEditExpense: (expense: ExpenseWithCategoryDTO) => void
-  onDeleteExpense: (expenseId: string) => void
-  onUnbindInvoice?: (invoiceId: string) => void
+  actions: ExpenseCardActions
 }
 
 export function ExpensesTable({
@@ -71,14 +43,10 @@ export function ExpensesTable({
   rows,
   canEdit,
   canDelete,
-  onEditExpense,
-  onDeleteExpense,
-  onUnbindInvoice,
+  actions,
 }: ExpensesTableProps) {
   const t = useTranslations()
   const router = useRouter()
-  const [unbindTarget, setUnbindTarget] =
-    useState<ProjectInvoiceDTO | null>(null)
   // The URL is the panel's only selection state; the route loads its first
   // page on the server and back/forward work like the task detail.
   const expenseHref = `/app/proyectos/${projectId}/gastos`
@@ -103,7 +71,7 @@ export function ExpensesTable({
   const showActions = canEdit || canDelete
 
   return (
-    <div className="overflow-auto rounded-md border">
+    <div className="hidden overflow-auto rounded-md border md:block">
       {/* Fixed widths keep the index columns stable across rows. */}
       <Table className="table-fixed">
         <TableHeader>
@@ -204,7 +172,7 @@ export function ExpensesTable({
                         {t("common.invoice")}
                       </Badge>
                     ) : row.expense.categorySlug ? (
-                      <Badge className="bg-gray-100 text-gray-800 dark:bg-gray-800/30 dark:text-gray-400">
+                      <Badge className="bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-400">
                         {t.has(
                           `categoryNames.${row.expense.categorySlug}`
                         )
@@ -293,7 +261,7 @@ export function ExpensesTable({
                                 icon: Unlink,
                                 destructive: true,
                                 onClick: () =>
-                                  setUnbindTarget(row.invoice),
+                                  actions.onUnbindRequest(row.invoice),
                               },
                             ]}
                           />
@@ -302,11 +270,12 @@ export function ExpensesTable({
                             entityName={row.expense.description}
                             onEdit={
                               canEdit
-                                ? () => onEditExpense(row.expense)
+                                ? () =>
+                                    actions.onEditExpense(row.expense)
                                 : undefined
                             }
                             onDelete={() =>
-                              onDeleteExpense(row.expense.id)
+                              actions.onDeleteExpense(row.expense.id)
                             }
                             canEdit={canEdit}
                             canDelete={canDelete}
@@ -321,17 +290,6 @@ export function ExpensesTable({
           })}
         </TableBody>
       </Table>
-      <DestructiveDialog
-        open={unbindTarget !== null}
-        title={t("myInvoices.unbindToProject")}
-        message={t("myInvoices.confirmUnbind")}
-        confirmLabel={t("myInvoices.unbind")}
-        onConfirm={() => {
-          if (unbindTarget) onUnbindInvoice?.(unbindTarget.id)
-          setUnbindTarget(null)
-        }}
-        onCancel={() => setUnbindTarget(null)}
-      />
     </div>
   )
 }
