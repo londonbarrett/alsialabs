@@ -37,7 +37,10 @@ vi.mock("@/lib/drizzle/client", async () => {
 import * as schema from "@/lib/drizzle/schema"
 import { auth } from "@/lib/auth"
 import { toDateKey } from "@/lib/util/schedule"
-import { getCalendarAssignments } from "@/actions/calendar"
+import {
+  getCalendarAssignments,
+  getCalendarTasks,
+} from "@/actions/calendar"
 import { resolveCalendarRange } from "@/actions/calendar/util"
 
 const mockAuth = vi.mocked(auth) as unknown as ReturnType<typeof vi.fn>
@@ -81,6 +84,34 @@ function makeProject(overrides: Record<string, unknown> = {}) {
   }
 }
 
+function makeTask(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "t1",
+    name: "Clean the studio",
+    priority: null,
+    startDate: new Date("2026-10-05T05:00:00.000Z"),
+    endDate: null,
+    recurrence: "weekly",
+    interval: 1,
+    daysOfWeek: ["monday"],
+    startTime: null,
+    endTime: null,
+    projectId: PROJECT_ID,
+    archived: false,
+    ...overrides,
+  }
+}
+
+function makeAssignee(overrides: Record<string, unknown> = {}) {
+  return {
+    taskId: "t1",
+    userId: USER_ID,
+    userName: "Ana",
+    userImage: null,
+    ...overrides,
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   state.mock.resetMocks()
@@ -90,6 +121,8 @@ beforeEach(() => {
   } as never)
   state.mock.onSelect(schema.projectsTable).respond([makeProject()])
   state.mock.onSelect(schema.taskCommentsTable).respond([])
+  state.mock.onSelect(schema.tasksTable).respond([])
+  state.mock.onSelect(schema.taskAssigneesTable).respond([])
 })
 
 describe("getCalendarAssignments", () => {
@@ -106,6 +139,7 @@ describe("getCalendarAssignments", () => {
     expect(result.data).toHaveLength(1)
     expect(result.data?.[0]?.projectName).toBe("Home")
     expect(result.data?.[0]?.projectOwnerName).toBe("Owner")
+    expect(result.data?.[0]?.projected).toBe(false)
   })
 
   it("keeps an assignment the caller holds even without a project role", async () => {
@@ -252,6 +286,92 @@ describe("getCalendarAssignments", () => {
     expect(range.from.getTime()).toBeLessThanOrEqual(
       new Date("2026-11-24T23:30:00.000Z").getTime()
     )
+  })
+
+  it("returns only materialized assignments for the period", async () => {
+    const firstMonday = new Date("2026-10-05T05:00:00.000Z")
+    state.mock.onSelect(schema.taskAssignmentDetailView).respond([
+      makeRow({
+        userId: USER_ID,
+        startDate: firstMonday,
+        endDate: firstMonday,
+        startTime: null,
+        recurrence: "weekly",
+      }),
+    ])
+    // Schedules are projected on the client from `getCalendarTasks`; the
+    // assignments query never invents rows for future occurrences.
+    state.mock.onSelect(schema.tasksTable).respond([
+      makeTask({ startDate: firstMonday }),
+    ])
+
+    const result = await getCalendarAssignments({
+      from: "2026-10-01",
+      to: "2026-10-31",
+    })
+
+    expect(result.data).toHaveLength(1)
+    expect(result.data?.[0]?.projected).toBe(false)
+    expect(result.data?.[0]?.userId).toBe(USER_ID)
+  })
+
+  it("loads every visible task schedule upfront with project-zone date keys", async () => {
+    state.mock.onSelect(schema.tasksTable).respond([makeTask()])
+    state.mock.onSelect(schema.taskAssigneesTable).respond([
+      makeAssignee(),
+      makeAssignee({ userId: "user-other", userName: "Bob" }),
+    ])
+
+    const result = await getCalendarTasks()
+
+    expect(result.data).toHaveLength(1)
+    const task = result.data?.[0]
+    expect(task?.taskId).toBe("t1")
+    expect(task?.recurrence).toBe("weekly")
+    expect(task?.interval).toBe(1)
+    expect(task?.daysOfWeek).toEqual(["monday"])
+    // 2026-10-05T05:00Z is midnight on Oct 5 in Bogotá.
+    expect(task?.startKey).toBe("2026-10-05")
+    expect(task?.endKey).toBeNull()
+    expect(task?.timeZone).toBe("America/Bogota")
+    expect(task?.projectName).toBe("Home")
+    // An admin sees every assignee of the task.
+    expect(task?.assignees.map((a) => a.userId)).toEqual([
+      USER_ID,
+      "user-other",
+    ])
+  })
+
+  it("narrows a collaborator's task assignees to their own entry", async () => {
+    state.mock.onSelect(schema.projectsTable).respond([
+      makeProject({ primaryOwnerId: OWNER_ID, memberRole: "collaborator" }),
+    ])
+    state.mock.onSelect(schema.tasksTable).respond([makeTask()])
+    state.mock.onSelect(schema.taskAssigneesTable).respond([
+      makeAssignee(),
+      makeAssignee({ userId: "user-other", userName: "Bob" }),
+    ])
+
+    const result = await getCalendarTasks()
+
+    expect(result.data).toHaveLength(1)
+    expect(result.data?.[0]?.assignees.map((a) => a.userId)).toEqual([
+      USER_ID,
+    ])
+  })
+
+  it("hides tasks the caller is neither assigned to nor manages", async () => {
+    state.mock.onSelect(schema.projectsTable).respond([
+      makeProject({ primaryOwnerId: OWNER_ID, memberRole: "collaborator" }),
+    ])
+    state.mock.onSelect(schema.tasksTable).respond([makeTask()])
+    state.mock.onSelect(schema.taskAssigneesTable).respond([
+      makeAssignee({ userId: "user-other", userName: "Bob" }),
+    ])
+
+    const result = await getCalendarTasks()
+
+    expect(result.data).toEqual([])
   })
 
   it("rejects a missing session", async () => {

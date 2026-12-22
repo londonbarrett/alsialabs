@@ -1,7 +1,10 @@
 "use client"
 
 import { getCalendarAssignments } from "@/actions/calendar"
-import type { CalendarAssignmentDTO } from "@/actions/calendar/schemas"
+import type {
+  CalendarAssignmentDTO,
+  CalendarTaskDTO,
+} from "@/actions/calendar/schemas"
 import { useLoadingIndicator } from "@/hooks/use-loading-indicator"
 import type {
   CalendarLabels,
@@ -10,14 +13,20 @@ import type {
 import { Calendar } from "@/lib/calendar"
 import { paddedRange } from "@/lib/calendar/util/date"
 import { buildCalendarEvents } from "@/lib/calendar/util/events"
+import {
+  buildProjectedAssignments,
+  mergeCalendarAssignments,
+} from "@/lib/calendar/util/projected"
 import { toDateKey } from "@/lib/util/schedule"
 import { useCallback, useMemo, useRef, useState } from "react"
 
 export type CalendarViewProps = {
   labels: Partial<CalendarLabels>
+  /** Task schedules loaded with the page; future occurrences project from these instantly. */
+  tasks: CalendarTaskDTO[]
 }
 
-export function CalendarView({ labels }: CalendarViewProps) {
+export function CalendarView({ labels, tasks }: CalendarViewProps) {
   const [assignments, setAssignments] = useState<
     CalendarAssignmentDTO[]
   >([])
@@ -72,10 +81,18 @@ export function CalendarView({ labels }: CalendarViewProps) {
     [startLoading, stopLoading]
   )
 
-  const events = useMemo(
-    () => buildCalendarEvents(assignments, range.from, range.to),
-    [assignments, range]
-  )
+  const events = useMemo(() => {
+    // Projected from the upfront schedules synchronously, so navigating
+    // periods shows future assignments instantly; the fetched real
+    // assignments merge in (and win duplicates) when they land.
+    const projected = buildProjectedAssignments(
+      tasks,
+      range.from,
+      range.to
+    )
+    const merged = mergeCalendarAssignments(assignments, projected)
+    return buildCalendarEvents(merged, range.from, range.to)
+  }, [assignments, tasks, range])
 
   return (
     <Calendar

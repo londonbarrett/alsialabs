@@ -204,6 +204,7 @@ describe("assignment dates from the detail view", () => {
       projectName: "Project",
       projectColor: "#0f766e",
       projectOwnerName: null,
+      userId: null,
       userName: null,
       userImage: null,
       comment: null,

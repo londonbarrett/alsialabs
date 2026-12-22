@@ -48,6 +48,8 @@ export type CalendarEventMeta = {
   startTime?: string | null
   startDateIso?: string | null
   endDateIso?: string | null
+  /** True when every assignment behind this event was projected from a task schedule. */
+  projected?: boolean
   assignees?: CalendarEventAssignee[]
 }
 
