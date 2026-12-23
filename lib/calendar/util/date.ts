@@ -164,6 +164,22 @@ export function monthGrid(
   return weeks
 }
 
+/** Inclusive-start, exclusive-end span of the rendered month grid. */
+export function monthGridRange(
+  year: number,
+  month: number,
+  weekStartsOn = 0
+): { start: Date; end: Date } {
+  const weeks = monthGrid(year, month, weekStartsOn)
+  const first = weeks[0]?.[0]
+  const last = weeks[weeks.length - 1]?.[6]
+  if (!first || !last) {
+    const start = new Date(year, month, 1)
+    return { start, end: addMonths(start, 1) }
+  }
+  return { start: first, end: addDays(last, 1) }
+}
+
 export function getMonthLabel(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
     month: "long",

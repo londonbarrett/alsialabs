@@ -30,6 +30,7 @@ export const Calendar = memo(function Calendar({
   onDateClick,
   onEventClick,
   onVisibleRangeChange,
+  navLinks,
   className,
 }: CalendarProps) {
   const locale = useLocale()
@@ -89,10 +90,7 @@ export const Calendar = memo(function Calendar({
         view={view}
         labels={resolvedLabels}
         isPending={isPending}
-        onToday={calendar.goToToday}
-        onPrev={calendar.goToPrev}
-        onNext={calendar.goToNext}
-        onViewChange={calendar.changeView}
+        navLinks={navLinks}
       />
 
       {view === "month" && (

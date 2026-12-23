@@ -11,9 +11,9 @@ type CalendarContentProps = {
 }
 
 /**
- * Task schedules load once here so the client can project future
- * occurrences for any visible period instantly, without waiting on the
- * per-period assignments fetch.
+ * Task schedules load once with the page. The view and period themselves
+ * come from the URL on the client, so navigating between periods does not
+ * re-render this server component or refetch the schedules.
  */
 async function CalendarContent({ labels }: CalendarContentProps) {
   const result = await getCalendarTasks()

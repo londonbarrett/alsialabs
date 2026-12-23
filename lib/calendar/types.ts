@@ -43,7 +43,16 @@ export type CalendarProps = {
   onEventClick?: (event: CalendarEvent) => void
   /** Fired whenever the visible date range changes via navigation or view switch. */
   onVisibleRangeChange?: (range: CalendarVisibleRange) => void
+  /** Href of every toolbar control; navigation always happens through links. */
+  navLinks: CalendarNavLinks
   className?: string
+}
+
+export type CalendarNavLinks = {
+  today: string
+  prev: string
+  next: string
+  views: Record<CalendarView, string>
 }
 
 export type CalendarVisibleRange = {

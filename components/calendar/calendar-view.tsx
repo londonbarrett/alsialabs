@@ -6,43 +6,37 @@ import type {
   CalendarTaskDTO,
 } from "@/actions/calendar/schemas"
 import { useLoadingIndicator } from "@/hooks/use-loading-indicator"
-import type {
-  CalendarLabels,
-  CalendarVisibleRange,
-} from "@/lib/calendar"
+import type { CalendarLabels, CalendarVisibleRange } from "@/lib/calendar"
 import { Calendar } from "@/lib/calendar"
-import { paddedRange } from "@/lib/calendar/util/date"
+import { addDays } from "@/lib/calendar/util/date"
 import { buildCalendarEvents } from "@/lib/calendar/util/events"
 import {
   buildProjectedAssignments,
   mergeCalendarAssignments,
 } from "@/lib/calendar/util/projected"
-import { toDateKey } from "@/lib/util/schedule"
+import {
+  anchorFromUrl,
+  inclusiveRangeFromKeys,
+} from "@/lib/calendar/util/url"
+import { endOfDay, startOfDay, toDateKey } from "@/lib/util/schedule"
 import { useCallback, useMemo, useRef, useState } from "react"
+import { useCalendarUrl } from "./use-calendar-url"
 
 export type CalendarViewProps = {
   labels: Partial<CalendarLabels>
-  /** Task schedules loaded with the page; future occurrences project from these instantly. */
+  /** Task schedules loaded once with the page. */
   tasks: CalendarTaskDTO[]
 }
 
 export function CalendarView({ labels, tasks }: CalendarViewProps) {
+  const { state, navLinks } = useCalendarUrl()
   const [assignments, setAssignments] = useState<
     CalendarAssignmentDTO[]
   >([])
   const [isFetching, setIsFetching] = useState(false)
-  const [range, setRange] = useState(() => {
-    // Match the server's one-day buffer (resolveCalendarRange): events whose
-    // project-zone date differs from the host-zone date must not be filtered
-    // out before the first fetch lands.
-    const from = new Date()
-    from.setHours(0, 0, 0, 0)
-    from.setDate(from.getDate() - 91)
-    const to = new Date()
-    to.setDate(to.getDate() + 92)
-    to.setHours(23, 59, 59, 999)
-    return { from, to }
-  })
+  const [range, setRange] = useState(() =>
+    inclusiveRangeFromKeys(state.from, state.to)
+  )
   const lastRangeKey = useRef<string | null>(null)
   const requestId = useRef(0)
   const { start: startLoading, stop: stopLoading } =
@@ -50,15 +44,19 @@ export function CalendarView({ labels, tasks }: CalendarViewProps) {
 
   const handleVisibleRangeChange = useCallback(
     async (visible: CalendarVisibleRange) => {
-      const padded = paddedRange(visible)
+      const lastDay = addDays(visible.end, -1)
       setRange((current) =>
-        current.from.getTime() === padded.from.getTime() &&
-        current.to.getTime() === padded.to.getTime()
+        current.from.getTime() === visible.start.getTime() &&
+        current.to.getDate() === lastDay.getDate() &&
+        current.to.getMonth() === lastDay.getMonth() &&
+        current.to.getFullYear() === lastDay.getFullYear()
           ? current
-          : padded
+          : { from: startOfDay(visible.start), to: endOfDay(lastDay) }
       )
 
-      const key = `${toDateKey(padded.from)}|${toDateKey(padded.to)}`
+      const from = toDateKey(visible.start)
+      const to = toDateKey(lastDay)
+      const key = `${from}|${to}`
       if (key === lastRangeKey.current) return
       const isFirstFetch = lastRangeKey.current === null
       lastRangeKey.current = key
@@ -67,10 +65,7 @@ export function CalendarView({ labels, tasks }: CalendarViewProps) {
       startLoading()
       setIsFetching(true)
       try {
-        const result = await getCalendarAssignments({
-          from: toDateKey(padded.from),
-          to: toDateKey(padded.to),
-        })
+        const result = await getCalendarAssignments({ from, to })
         if (requestId.current !== id) return
         setAssignments(result.data ?? [])
       } finally {
@@ -94,11 +89,20 @@ export function CalendarView({ labels, tasks }: CalendarViewProps) {
     return buildCalendarEvents(merged, range.from, range.to)
   }, [assignments, tasks, range])
 
+  const anchor = useMemo(
+    () => anchorFromUrl(state),
+    [state]
+  )
+
   return (
     <Calendar
+      key={`${state.view}|${state.from}|${state.to}`}
       events={events}
+      initialView={state.view}
+      initialDate={anchor}
       isPending={isFetching}
       labels={labels}
+      navLinks={navLinks}
       onVisibleRangeChange={handleVisibleRangeChange}
     />
   )
