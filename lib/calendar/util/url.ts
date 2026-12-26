@@ -205,16 +205,23 @@ export function calendarNavLinks(
     if (state.view === "week") return addWeeks(anchor, direction)
     return addMonths(anchor, direction)
   }
+  // When today is on screen, switching views keeps today in the new view
+  // rather than landing on the month's first day or the week's first day.
+  const todayKey = toDateKey(now)
+  const viewAnchor =
+    todayKey >= state.from && todayKey <= state.to ? now : anchor
   return {
     today: calendarUrlHref(calendarUrlState(state.view, now, weekStartsOn)),
     prev: calendarUrlHref(calendarUrlState(state.view, step(-1), weekStartsOn)),
     next: calendarUrlHref(calendarUrlState(state.view, step(1), weekStartsOn)),
     views: {
       month: calendarUrlHref(
-        calendarUrlState("month", anchor, weekStartsOn)
+        calendarUrlState("month", viewAnchor, weekStartsOn)
       ),
-      week: calendarUrlHref(calendarUrlState("week", anchor, weekStartsOn)),
-      day: calendarUrlHref(calendarUrlState("day", anchor, weekStartsOn)),
+      week: calendarUrlHref(
+        calendarUrlState("week", viewAnchor, weekStartsOn)
+      ),
+      day: calendarUrlHref(calendarUrlState("day", viewAnchor, weekStartsOn)),
     },
   }
 }

@@ -114,6 +114,7 @@ export const GridView = memo(function GridView({
 
       <div
         ref={scrollRef}
+        data-slot="calendar-grid-scroll"
         className="flex min-h-0 flex-1 overflow-y-auto"
       >
         <div

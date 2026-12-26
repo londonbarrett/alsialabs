@@ -163,12 +163,36 @@ describe("calendarNavLinks", () => {
   })
 
   it("switches views while keeping the same anchor date", () => {
-    const links = calendarNavLinks(decMonth, now, 0)
+    const pastMonth = calendarUrlState("month", new Date(2026, 0, 1), 0)
+    const links = calendarNavLinks(pastMonth, now, 0)
     expect(links.views).toEqual({
-      month: calendarUrlHref(decMonth),
-      week: calendarUrlHref(calendarUrlState("week", new Date(2026, 11, 1), 0)),
-      day: calendarUrlHref(calendarUrlState("day", new Date(2026, 11, 1), 0)),
+      month: calendarUrlHref(pastMonth),
+      week: calendarUrlHref(
+        calendarUrlState("week", new Date(2026, 0, 1), 0)
+      ),
+      day: calendarUrlHref(calendarUrlState("day", new Date(2026, 0, 1), 0)),
     })
+  })
+
+  it("anchors the new view on today when today is visible in the current view", () => {
+    const today = new Date(2026, 11, 26, 12, 0, 0) // Saturday Dec 26 2026
+    const monthLinks = calendarNavLinks(decMonth, today, 0)
+    expect(monthLinks.views).toEqual({
+      month: calendarUrlHref(decMonth),
+      // Sunday-start week containing Dec 26: Dec 20 .. Dec 26.
+      week: "/app/calendario?view=week&from=2026-12-20&to=2026-12-26",
+      day: "/app/calendario?view=day&from=2026-12-26&to=2026-12-26",
+    })
+
+    // From that week, switching to day also keeps today.
+    const weekState = parseCalendarUrl(
+      { view: "week", from: "2026-12-20", to: "2026-12-26" },
+      today,
+      0
+    )
+    expect(calendarNavLinks(weekState, today, 0).views.day).toBe(
+      "/app/calendario?view=day&from=2026-12-26&to=2026-12-26"
+    )
   })
 
   it("builds hrefs from view, from and to", () => {

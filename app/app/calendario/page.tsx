@@ -29,7 +29,7 @@ export default async function CalendarPage() {
   // page scroll. `min-h-0` lets the calendar shrink into the space
   // rather than push the page taller.
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 p-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-hidden p-6">
       <PageHeader
         title={t("nav.calendario")}
         subtitle={t("calendar.subtitle")}

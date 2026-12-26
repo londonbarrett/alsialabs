@@ -63,3 +63,37 @@ test("calendar view and period are URL state and every toolbar control is a link
   await expect(page).toHaveURL(sameHref(dayHref))
   await expect(day).toHaveAttribute("aria-current", "page")
 })
+
+test("switching views keeps today in view when today is visible", async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs("super")
+  await page.goto(CALENDAR)
+
+  const now = new Date()
+  const pad = (n: number) => `${n}`.padStart(2, "0")
+  const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+    now.getDate()
+  )}`
+
+  const weekHref = await page
+    .getByRole("link", { name: "Semana" })
+    .getAttribute("href")
+  const weekParams = new URL(weekHref!, "http://localhost").searchParams
+  // ISO date keys sort chronologically as strings.
+  expect(todayKey >= weekParams.get("from")!).toBe(true)
+  expect(todayKey <= weekParams.get("to")!).toBe(true)
+
+  await page.getByRole("link", { name: "Día" }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("view") === "day" &&
+      url.searchParams.get("from") === todayKey &&
+      url.searchParams.get("to") === todayKey
+  )
+
+  // From today's day view, the week link still leads to today's week.
+  await page.getByRole("link", { name: "Semana" }).click()
+  await expect(page).toHaveURL(sameHref(weekHref))
+})
