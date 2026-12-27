@@ -117,6 +117,7 @@ describe("ExpenseAssignmentsPanel", () => {
   it("renders the task's spending detail in a desktop sheet", () => {
     render(
       <ExpenseAssignmentsPanel
+        open
         task={makeTask()}
         assignmentPagePromise={pagePromise}
         onClose={vi.fn()}
@@ -142,6 +143,7 @@ describe("ExpenseAssignmentsPanel", () => {
     const onClose = vi.fn()
     render(
       <ExpenseAssignmentsPanel
+        open
         task={makeTask()}
         assignmentPagePromise={pagePromise}
         onClose={onClose}

@@ -19,6 +19,8 @@ import { Suspense, useCallback } from "react"
 import { ExpenseAssignmentPageLoader } from "./expense-assignment-page-loader"
 
 type ExpenseAssignmentsPanelProps = {
+  /** Controls the sheet so it plays its exit animation instead of unmounting. */
+  open: boolean
   task: TaskWithAssignmentsDTO
   /** First closed-assignment page, still loading on the server. */
   assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
@@ -31,6 +33,7 @@ type ExpenseAssignmentsPanelProps = {
  * assignments. Its first page is loaded on the server through the route.
  */
 export function ExpenseAssignmentsPanel({
+  open,
   task,
   assignmentPagePromise,
   onClose,
@@ -46,7 +49,7 @@ export function ExpenseAssignmentsPanel({
   )
 
   return (
-    <Sheet open onOpenChange={handleOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side={isMobile ? "bottom" : "right"}
         className={
