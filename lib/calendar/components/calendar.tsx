@@ -31,6 +31,7 @@ export const Calendar = memo(function Calendar({
   onEventClick,
   onVisibleRangeChange,
   navLinks,
+  dayHref,
   className,
 }: CalendarProps) {
   const locale = useLocale()
@@ -101,7 +102,7 @@ export const Calendar = memo(function Calendar({
           weekStartsOn={firstDayOfWeek}
           maxMonthEvents={maxMonthEvents}
           labels={resolvedLabels}
-          onDateClick={onDateClick}
+          dayHref={dayHref}
           onEventClick={onEventClick}
         />
       )}

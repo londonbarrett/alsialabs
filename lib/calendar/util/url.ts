@@ -193,6 +193,11 @@ export function calendarUrlHref(state: CalendarUrlState): string {
   return `${BASE_PATH}?view=${state.view}&from=${state.from}&to=${state.to}`
 }
 
+/** Href of the day view for a single calendar date. */
+export function dayViewHref(date: Date): string {
+  return calendarUrlHref(calendarUrlState("day", date))
+}
+
 /** Href for each toolbar control, preserving the other URL state as needed. */
 export function calendarNavLinks(
   state: CalendarUrlState,

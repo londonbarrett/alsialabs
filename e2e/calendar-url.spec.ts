@@ -97,3 +97,34 @@ test("switching views keeps today in view when today is visible", async ({
   await page.getByRole("link", { name: "Semana" }).click()
   await expect(page).toHaveURL(sameHref(weekHref))
 })
+
+test("month day number links open the day view for that day", async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs("super")
+  await page.goto(CALENDAR)
+
+  const now = new Date()
+  const pad = (n: number) => `${n}`.padStart(2, "0")
+  const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+    now.getDate()
+  )}`
+
+  const dayNumber = page.getByRole("link", {
+    name: String(now.getDate()),
+    exact: true,
+  })
+  await expect(dayNumber).toBeVisible()
+  await dayNumber.click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("view") === "day" &&
+      url.searchParams.get("from") === todayKey &&
+      url.searchParams.get("to") === todayKey
+  )
+
+  // Browser Back returns to the month view.
+  await page.goBack()
+  await expect(page.getByRole("link", { name: String(now.getDate()), exact: true })).toBeVisible()
+})

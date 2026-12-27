@@ -4,6 +4,7 @@ import {
   calendarNavLinks,
   calendarUrlState,
   calendarUrlHref,
+  dayViewHref,
   inclusiveRangeFromKeys,
   parseCalendarUrl,
   visibleRangeFromUrl,
@@ -191,6 +192,12 @@ describe("calendarNavLinks", () => {
       0
     )
     expect(calendarNavLinks(weekState, today, 0).views.day).toBe(
+      "/app/calendario?view=day&from=2026-12-26&to=2026-12-26"
+    )
+  })
+
+  it("builds a day-view href for a single date", () => {
+    expect(dayViewHref(new Date(2026, 11, 26))).toBe(
       "/app/calendario?view=day&from=2026-12-26&to=2026-12-26"
     )
   })

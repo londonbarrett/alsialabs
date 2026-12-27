@@ -45,6 +45,8 @@ export type CalendarProps = {
   onVisibleRangeChange?: (range: CalendarVisibleRange) => void
   /** Href of every toolbar control; navigation always happens through links. */
   navLinks: CalendarNavLinks
+  /** Href of the day view for a month cell's date. */
+  dayHref: (date: Date) => string
   className?: string
 }
 

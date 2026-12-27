@@ -16,6 +16,7 @@ import {
 } from "@/lib/calendar/util/projected"
 import {
   anchorFromUrl,
+  dayViewHref,
   inclusiveRangeFromKeys,
 } from "@/lib/calendar/util/url"
 import { endOfDay, startOfDay, toDateKey } from "@/lib/util/schedule"
@@ -103,6 +104,7 @@ export function CalendarView({ labels, tasks }: CalendarViewProps) {
       isPending={isFetching}
       labels={labels}
       navLinks={navLinks}
+      dayHref={dayViewHref}
       onVisibleRangeChange={handleVisibleRangeChange}
     />
   )
