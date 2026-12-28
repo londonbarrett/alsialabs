@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures"
 
+const CALENDAR = "/app/calendario"
 const WEEK_URL =
   "/app/calendario?view=week&from=2026-12-20&to=2026-12-26"
 const DAY_URL =
@@ -42,3 +43,20 @@ for (const [view, url] of [
     )
   })
 }
+
+test("month view never scrolls the whole page", async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs("super")
+  await page.goto(CALENDAR)
+  await expect(
+    page.getByRole("heading", { name: "Calendario" })
+  ).toBeVisible()
+
+  const doc = await page.evaluate(() => ({
+    scrollHeight: document.scrollingElement?.scrollHeight ?? 0,
+    clientHeight: document.scrollingElement?.clientHeight ?? 0,
+  }))
+  expect(doc.scrollHeight).toBeLessThanOrEqual(doc.clientHeight)
+})

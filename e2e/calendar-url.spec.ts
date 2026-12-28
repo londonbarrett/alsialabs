@@ -43,7 +43,7 @@ test("calendar view and period are URL state and every toolbar control is a link
   await prev.click()
   await expect(page).toHaveURL(sameHref(todayHref))
 
-  // Switching view keeps the anchor date and changes the view param.
+  // Switching view keeps today when it is visible, and changes the view param.
   const weekHref = await week.getAttribute("href")
   await week.click()
   await expect(page).toHaveURL(sameHref(weekHref))

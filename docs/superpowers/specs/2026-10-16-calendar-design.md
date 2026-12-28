@@ -1,76 +1,83 @@
 # Calendar — Design
 
+> Originally authored 2026-10-16; updated to reflect the assignment-driven,
+> URL-navigable calendar with client-side schedule projection.
+
 ## Why this exists
 
-The app's tasks and routines are scheduled things, but their schedules are only visible on project subpages, one task at a time. The calendar gives a time-oriented view of the same data: what is due this week, which routine occurrences are coming up, and how a period looks as a whole. It also doubles as a general-purpose date surface — clicking a day or an event is something callers hook into, not something the calendar decides.
+The app's tasks are scheduled things, but their schedules are only visible on project subpages, one task at a time. The calendar gives a time-oriented view of the same data: what is due this week, which future occurrences are coming up, and how a period looks as a whole. It also doubles as a general-purpose date surface — clicking a day or an event is something callers hook into, not something the calendar decides.
 
-To be usable in more than one place (and testable outside the app), the calendar is a portable component library under `lib/calendar/` with no knowledge of tasks, routines, or projects. App-domain meaning — what a task event is, which colors and statuses mean what — lives in the app's types and in the data-building layer. That split is the defining decision of the capability: the component renders arbitrary events; the app decides what those events are.
+To be usable in more than one place (and testable outside the app), the calendar is a portable component library under `lib/calendar/` with no knowledge of tasks, projects, or URLs. App-domain meaning — what a task event is, which colors and statuses mean what, and what each control links to — lives in the app's types and data-building layer. That split is the defining decision of the capability: the component renders arbitrary events and calls `dayHref`/`navLinks` for navigation; the app decides what those events and URLs are.
 
 All user-facing calendar text comes in through props and i18n namespaces rather than being baked in, and locale behavior — especially the first day of the week — must be identical on server and client, so no part of it depends on runtime `Intl.Locale` data.
 
 ## Goals
 
 - Provide a portable month/week/day calendar component with no app-specific logic.
-- Render tasks and routines as events with meaningful colors and state styling.
-- Keep event data fresh as the user navigates, without stale events from prior ranges.
+- Render materialized assignments together with projected future occurrences from task schedules, including open-ended schedules with no due date.
+- Keep the entire calendar state in the URL so links are shareable, reloadable, and work with browser Back/Forward.
+- Make every navigation control a link (toolbar, month day numbers, "+N more", and week/day column headers).
+- Fill the available viewport space with no whole-page scrollbar; only the 24-hour time grid scrolls internally.
 - Present the calendar as a streamed, permissioned page at `/app/calendario`.
 
 ## Design
 
 ### Component boundary
 
-The calendar lives under `lib/calendar/` — components, hooks, and utils — and is self-contained and portable. It accepts arbitrary `events`, a `locale`, `weekStartsOn`, `hourHeight`, `startHour`, `labels`, an optional `isPending` flag, and `onDateClick`/`onEventClick`/`onVisibleRangeChange` callbacks. App-domain types (task/routine projections, event meta) live in `lib/types.ts`, outside the calendar. The component never fetches or knows about tasks; it only renders the events it is given and reports interactions back through callbacks.
+`lib/calendar/` accepts `events`, `locale`, `weekStartsOn`, `hourHeight`, `startHour`, `maxMonthEvents`, `labels`, `navLinks`, `dayHref`, an optional `isPending` flag, and `onVisibleRangeChange`. `navLinks` supplies the href for Today/Previous/Next and each view switcher; `dayHref(date)` supplies the href for a month cell's day number and "+N more" link, and for a week/day column header. The library never fetches or knows about tasks or URL shapes; it renders `next/link` controls from those props. App-domain types (`CalendarEventMeta` with `projected`) live in `lib/types.ts`, outside the calendar.
 
 ### Views and toolbar
 
-The calendar has three views — month, week, and day — with month as the default when no `initialView` is passed. The toolbar carries a Today button, previous/next navigation, the current period title, and a month/week/day switcher. Toolbar labels (Today, Month, Week, Day) come from the `labels` prop so they can be translated by the caller.
-
-Titles are human-formatted per view: month view shows the capitalized month and year ("August 2026"); week view shows full month names for both ends of the range ("August 11 – August 17, 2026"). Previous/next move one period at a time ("August 2026" to "July 2026"), and Today returns to whichever month, week, or day contains today. While `isPending` is true, a spinner renders immediately after the period title, so a caller can signal that the visible data is reloading without blanking the grid. Every navigation or view switch reports the new visible range through `onVisibleRangeChange`.
+Three views — month, week, day — with month as the default. Every toolbar control and date header is a `next/link` with `scroll={false}`; no buttons remain for navigation. The active view link carries `aria-current="page"`. Titles are human-formatted per view and a spinner renders immediately after the title while `isPending` is true. Every view or period change reports the new visible range through `onVisibleRangeChange`.
 
 ### Time grid
 
-Week and day views render a time grid: an hourly time gutter, an all-day row, 24 hourly columns, and a vertical scroll area. The grid fills the available height and scrolls internally when content exceeds it, with no dead space below. Hour slots are `hourHeight` pixels tall, default 64. On open, the grid auto-scrolls so the working window defined by `startHour` (default 8) is visible — the "8 AM" label fully in view, not clipped.
+Week and day views render a time grid: an hourly time gutter, an all-day row, 24 hourly columns, and an internal vertical scroll area (`data-slot="calendar-grid-scroll"`). The dashboard shell gives the page a definite viewport-derived height (`SidebarInset` `h-svh min-h-0`), so the grid fills the available space and only its own lane scrolls; no ancestor expands the document. Hour slots are `hourHeight` pixels tall, default 64. On open, the grid auto-scrolls so the working window defined by `startHour` (default 8) is visible.
+
+Month view lays out the full `monthGrid` weeks (leading/trailing days included), caps chips at `maxMonthEvents` (default 3) with a "+N more" link to that day's day view, and clips rather than scrolls.
 
 ### Today and locale
 
-The current day is highlighted in every view with an orange badge — translucent fill `bg-orange/20`, solid `border-orange`, orange text — wrapped around the day number: in month cells, in the week-view column header (alongside the full capitalized weekday name), and in the day-view header. No other day carries the badge.
-
-The first day of the week is derived deterministically from the locale: Sunday for `en-US`, Monday for `es`, Saturday for `ar`. The derivation deliberately avoids runtime `Intl.Locale` data so server and client renders always agree and headers never flip between passes. Weekday headers always show full, capitalized day names ("Monday", "Tuesday"), and in the "es" locale the week and month headers start with "Lunes".
+The current day is highlighted in every view with an orange badge — translucent fill `bg-orange/20`, solid `border-orange`, orange text — wrapped around the day number in month cells, week-view column headers, and the day-view header. The first day of the week comes from static locale tables (`getFirstDayOfWeek`): Sunday for `en`, Monday for `es`, Saturday for `ar`.
 
 ### Event rendering
 
-Events are `CalendarEvent` objects spanning the visible range, split into all-day and timed rendering. All-day events go in the all-day row using strict interval overlap (`start < dayEnd && end > dayStart`), so an event ending at exclusive midnight D+1 appears exactly once, on day D, rather than duplicating onto the following day. Timed events are positioned in the time grid at their start time, with overlapping events split into side-by-side columns so none covers another.
+Events are `CalendarEvent` objects spanning the visible range, split into all-day and timed rendering. All-day events use an exclusive midnight end so they appear exactly once. Timed events are positioned at their wall-clock start time with overlap layout. Month cells hide start times for app events; grid views always show times.
 
-Month cells show up to `maxMonthEvents` (default 3) event chips, with a "+N more" affordance revealing the overflow count.
+Chips carry entity kind and task state: status icons colored via stroke utilities (`Check` for done, `X` for cancelled, `ArrowRightToLine` for in_progress, `Eye` for in_review, `TriangleAlert` for blocked), strikethrough for cancelled titles, and dimmed styling for past events. `meta.projected` marks events built only from schedule projections (no assignment row yet). The event detail dialog handles both materialized and projected events; projected ones have no assignee rows or overdue badge.
 
-### Chip state and the detail dialog
+### URL state and navigation
 
-Chips carry entity kind and task state. Task chips show a status icon colored via stroke utilities: `Check` for done/green, `X` for cancelled/red, `ArrowRightToLine` for in_progress/blue, `Eye` for in_review/yellow, `TriangleAlert` for blocked/red; cancelled task titles additionally render with strikethrough. Routine chips show a muted refresh icon before the title. Events whose end is in the past render dimmed relative to upcoming ones. Month view hides start times for app events (task/routine); grid views always show times.
+`/app/calendario?view=month|week|day&from=YYYY-MM-DD&to=YYYY-MM-DD` is the single source of truth. `from` and `to` are the exact inclusive date keys sent to `getCalendarAssignments` — the rendered grid span (`monthGridRange` for month, the week's seven days for week, the single date for day), with no extra padding; the server's `resolveCalendarRange` adds a ±1-day timezone buffer. Defaults are `view=month` and today's month grid; malformed values fall back to those defaults and are normalized to canonical keys for the view.
 
-Clicking a chip opens a detail dialog: for tasks, the title, schedule, project, assignee, cost, description, comments count, and status/priority badges; for routines, the recurrence summary. All dialog strings come from the `calendar` i18n namespace.
+`lib/calendar/util/url.ts` parses/canonicalizes the query and builds every toolbar href and `dayViewHref`:
 
-### The calendar page
+- Today keeps the current view and sets `from`/`to` to today's period.
+- Previous/Next step by one day, week, or month according to the view.
+- View switchers keep the anchor date; when today is visible in the current period, they anchor on today instead so today stays in the newly selected view.
+- Month day numbers and "+N more" link to that date's day view; week/day column headers do the same.
 
-`/app/calendario` is accessible to users with `projects:view` permission — anyone else gets a forbidden error. The page shows a `PageHeader` with a `CalendarDays` icon and a title/subtitle from the `calendar` i18n namespace, and the sidebar shows a "Calendar" nav item in the Navigation section after "My Tasks" (also `CalendarDays` icon) when the user holds `projects:view`.
+`components/calendar/use-calendar-url.ts` reads `useSearchParams()` behind Suspense so link navigation re-renders the client view without remounting it or refetching task schedules.
 
-The page streams: fast data (auth, translations) renders the shell immediately, while task and routine promises are passed to the client view and resolved under a Suspense boundary whose fallback is a pulse placeholder in the calendar area. The header never waits on the slow queries.
+### Data layers
 
-### Raw fetches and client-side event building
+Data comes in two deliberately separate layers:
 
-Data comes in two deliberately separate layers. `getCalendarRoutines` returns raw routine rows visible to the user — assignee, project owner/co-owner, or superuser — once per page load. `getCalendarTasks({ from, to })` returns raw task rows with a due date inside the requested range, under the same visibility rule, so a project owner who is not assigned to any of its tasks still sees all of the project's tasks and routines.
+- `getCalendarTasks()` loads every visible task schedule once with the calendar page (no range filter, since future occurrences have no assignment rows to range-filter on). It enriches each task with project name/color/owner/timeZone, comment count, and the caller's visible assignees (owner/admin see all; collaborators see only their own). Dates cross as project-zone calendar keys (`startKey`, `endKey`) plus wall-clock times so the client needs no Temporal.
+- `getCalendarAssignments({ from, to })` is called per visible period and returns only materialized `task_assignment` rows from `taskAssignmentDetailView`, enriched with project/zone/comment data and `dateKey` derived server-side via `zonedDateKey`.
 
-A pure client function, `buildCalendarEvents`, turns raw rows into events: it expands routine occurrences for the visible window, builds task events colored with each project's stored color (a task and a routine from the same project share that color), and hides a routine chip on any day where a task spawned by that same routine is due — the task chip remains, the routine chip does not.
+A pure client function, `buildProjectedAssignments` (`lib/calendar/util/projected.ts`), expands the upfront task schedules into the visible period using calendar-key arithmetic: repeating tasks follow their recurrence/interval from the schedule start, bounded inclusively by the due date when set and open-ended otherwise; one-off tasks project their single window (falling back to the due date when there is no start date); archived tasks and occurrences before today never project. `mergeCalendarAssignments` drops any projected occurrence that the caller already has as a materialized assignment on that project-zone day, so real rows (with status and comment) always win. Because projection is synchronous over the upfront schedules, future assignments render instantly on load and on every navigation, without waiting for the assignments response.
 
-Routine expansion anchors occurrences to the schedule's own start date, or a fixed epoch when absent, so occurrence days never depend on the queried range: navigating between months lands recurring routines on the same weekdays every time.
+`buildCalendarEvents` groups assignments by `taskId|dateKey` and produces `CalendarEvent`s placed on the project-zone day with the wall-clock time; `meta.projected` is true when every assignment in the group was projected.
 
 ### Navigating between ranges
 
-When the visible range changes, the client refetches tasks for the padded new window, clears stale tasks while loading — events from the previous range are hidden immediately, never shown alongside the new ones — triggers the global loading bar and the toolbar spinner, and applies only the latest response, so a fast sequence of navigations cannot end with an older range's data winning.
+Because navigation is through links, Next.js handles transitions and Back/Forward automatically. The calendar view is keyed by the URL state so its view/anchor always match the URL, while the upfront task schedules stay loaded in the persistent client wrapper. Assignments for the new period refetch and stale ones clear immediately; projections for the new visible range are computed synchronously, so future occurrences never wait on the server. Only the latest assignments response is applied.
 
 ## Non-goals
 
-- App-domain logic inside `lib/calendar/`. Tasks, routines, projects, and their colors stay in app types and the building layer.
-- A server-side event builder. `buildCalendarEvents` runs on the client against raw rows.
+- App-domain logic inside `lib/calendar/`. Tasks, projects, colors, and URL shapes stay in app types and data-building layers.
+- A server-side event builder or a server-side projector. `buildCalendarEvents` and `buildProjectedAssignments` run on the client against raw rows.
 - Runtime locale negotiation via `Intl.Locale`. Week start is derived deterministically to keep SSR and client identical.
 - Views beyond month, week, and day, or configurable `maxMonthEvents` beyond the default behavior of capping chips with "+N more".
-- Persisting the calendar's visible range or fetched tasks across page visits.
+- Persisting the calendar's visible range across page visits outside the URL.
