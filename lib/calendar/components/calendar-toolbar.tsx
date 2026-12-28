@@ -1,10 +1,11 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { cn } from "cn"
 import { ChevronLeft, ChevronRight, Loader2Icon } from "lucide-react"
+import Link from "next/link"
 import { memo } from "react"
-import type { CalendarView } from "../types"
+import type { CalendarNavLinks, CalendarView } from "../types"
 
 const views: CalendarView[] = ["month", "week", "day"]
 
@@ -12,45 +13,45 @@ type CalendarToolbarProps = {
   title: string
   view: CalendarView
   labels: Record<"today" | "month" | "week" | "day", string>
+  navLinks: CalendarNavLinks
   isPending?: boolean
-  onToday: () => void
-  onPrev: () => void
-  onNext: () => void
-  onViewChange: (view: CalendarView) => void
 }
 
 export const CalendarToolbar = memo(function CalendarToolbar({
   title,
   view,
   labels,
+  navLinks,
   isPending,
-  onToday,
-  onPrev,
-  onNext,
-  onViewChange,
 }: CalendarToolbarProps) {
+  const linkProps = { scroll: false } as const
+
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex items-center gap-1">
-        <Button variant="outline" size="sm" onClick={onToday}>
+        <Link
+          href={navLinks.today}
+          {...linkProps}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
           {labels.today}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onPrev}
+        </Link>
+        <Link
+          href={navLinks.prev}
+          {...linkProps}
           aria-label="Previous"
+          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
         >
           <ChevronLeft />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onNext}
+        </Link>
+        <Link
+          href={navLinks.next}
+          {...linkProps}
           aria-label="Next"
+          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
         >
           <ChevronRight />
-        </Button>
+        </Link>
       </div>
 
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -71,11 +72,11 @@ export const CalendarToolbar = memo(function CalendarToolbar({
         className="flex items-center rounded-md border bg-muted/50 p-0.5"
       >
         {views.map((v) => (
-          <button
+          <Link
             key={v}
-            type="button"
-            onClick={() => onViewChange(v)}
-            aria-pressed={view === v}
+            href={navLinks.views[v]}
+            {...linkProps}
+            aria-current={view === v ? "page" : undefined}
             className={cn(
               "rounded-[min(var(--radius-md),6px)] px-2.5 py-1 text-sm font-medium capitalize transition-colors",
               view === v
@@ -84,7 +85,7 @@ export const CalendarToolbar = memo(function CalendarToolbar({
             )}
           >
             {labels[v]}
-          </button>
+          </Link>
         ))}
       </div>
     </div>

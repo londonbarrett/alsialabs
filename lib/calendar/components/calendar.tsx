@@ -30,6 +30,8 @@ export const Calendar = memo(function Calendar({
   onDateClick,
   onEventClick,
   onVisibleRangeChange,
+  navLinks,
+  dayHref,
   className,
 }: CalendarProps) {
   const locale = useLocale()
@@ -89,10 +91,7 @@ export const Calendar = memo(function Calendar({
         view={view}
         labels={resolvedLabels}
         isPending={isPending}
-        onToday={calendar.goToToday}
-        onPrev={calendar.goToPrev}
-        onNext={calendar.goToNext}
-        onViewChange={calendar.changeView}
+        navLinks={navLinks}
       />
 
       {view === "month" && (
@@ -103,7 +102,7 @@ export const Calendar = memo(function Calendar({
           weekStartsOn={firstDayOfWeek}
           maxMonthEvents={maxMonthEvents}
           labels={resolvedLabels}
-          onDateClick={onDateClick}
+          dayHref={dayHref}
           onEventClick={onEventClick}
         />
       )}
@@ -114,6 +113,7 @@ export const Calendar = memo(function Calendar({
           locale={locale}
           labels={resolvedLabels}
           hourHeight={hourHeight}
+          dayHref={dayHref}
           startHour={startHour}
           onDateClick={onDateClick}
           onEventClick={onEventClick}

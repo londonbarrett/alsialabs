@@ -4,7 +4,7 @@ import type { TaskAssignmentHistoryDTO } from "@/actions/tasks/schemas"
 import { useProjectContextState } from "@/stores/project-context/use-project-context-state"
 import { useProjectTasksState } from "@/stores/project-tasks/use-project-tasks-state"
 import { usePathname, useRouter } from "next/navigation"
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { ExpenseAssignmentsPanel } from "./expense-assignments-panel"
 
 type ExpenseAssignmentsRouteProps = {
@@ -29,20 +29,31 @@ export function ExpenseAssignmentsRoute({
   const task = tasks.find((item) => item.id === taskId)
   const expensesHref = `/app/proyectos/${projectId}/gastos`
   const isActive = pathname === `${expensesHref}/${taskId}`
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     if (isActive && !task) router.replace(expensesHref)
   }, [isActive, task, router, expensesHref])
 
+  // One frame closed lets Base UI see a false -> true transition and play
+  // the entrance animation.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setOpen(isActive && Boolean(task))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [isActive, task])
+
   const closePanel = useCallback(() => {
     router.push(expensesHref)
   }, [router, expensesHref])
 
-  if (!isActive || !task) return null
+  if (!task) return null
 
   return (
     <ExpenseAssignmentsPanel
       key={taskId}
+      open={open}
       task={task}
       assignmentPagePromise={assignmentPagePromise}
       onClose={closePanel}

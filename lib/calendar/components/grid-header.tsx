@@ -1,17 +1,18 @@
-import { memo } from "react"
 import { cn } from "cn"
+import Link from "next/link"
+import { memo } from "react"
 import { capitalize, isToday } from "../util/date"
 
 type GridHeaderProps = {
   days: Date[]
   locale: string
-  onDateClick?: (date: Date) => void
+  dayHref: (date: Date) => string
 }
 
 export const GridHeader = memo(function GridHeader({
   days,
   locale,
-  onDateClick,
+  dayHref,
 }: GridHeaderProps) {
   const weekdayFormatter = new Intl.DateTimeFormat(locale, {
     weekday: "long",
@@ -23,13 +24,11 @@ export const GridHeader = memo(function GridHeader({
       <div className="w-14 shrink-0 border-r" />
       <div className="grid flex-1" style={{ gridTemplateColumns }}>
         {days.map((day) => (
-          <div
+          <Link
             key={day.toISOString()}
-            onClick={() => onDateClick?.(day)}
-            className={cn(
-              "flex items-center justify-center gap-1.5 border-r py-2 text-xs font-medium text-muted-foreground last:border-r-0",
-              onDateClick && "cursor-pointer"
-            )}
+            href={dayHref(day)}
+            scroll={false}
+            className="flex items-center justify-center gap-1.5 border-r py-2 text-xs font-medium text-muted-foreground hover:bg-muted last:border-r-0 hover:text-foreground"
           >
             {capitalize(weekdayFormatter.format(day))}
             <span
@@ -41,7 +40,7 @@ export const GridHeader = memo(function GridHeader({
             >
               {day.getDate()}
             </span>
-          </div>
+          </Link>
         ))}
       </div>
     </div>

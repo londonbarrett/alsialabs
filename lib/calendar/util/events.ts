@@ -91,6 +91,7 @@ export function buildCalendarEvents(
         startTime: first.startTime,
         startDateIso: start.toISOString(),
         endDateIso: first.endDate?.toISOString() ?? null,
+        projected: group.every((assignment) => assignment.projected),
         assignees: group.map((assignment) => ({
           name: assignment.userName,
           image: assignment.userImage,

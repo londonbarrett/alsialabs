@@ -8,7 +8,7 @@ import { useProjectContextState } from "@/stores/project-context/use-project-con
 import { useProjectTasksActions } from "@/stores/project-tasks/use-project-tasks-actions"
 import { useProjectTasksState } from "@/stores/project-tasks/use-project-tasks-state"
 import { usePathname, useRouter } from "next/navigation"
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { TaskDetailPanel } from "./task-detail-panel"
 
 type TaskDetailRouteProps = {
@@ -26,10 +26,12 @@ type TaskDetailRouteProps = {
  * project root with `replace` so back never returns to the dead URL.
  *
  * Next keeps a parallel slot's last content on soft navigation, so after
- * closing (a push to the project root) this component can stay mounted in
- * the slot while the URL no longer names its task. Deriving visibility
- * from the live pathname makes that stale mount render nothing instead of
- * leaving an orphaned panel over the index.
+ * closing (a push to the project root) this component stays mounted in the
+ * slot while the URL no longer names its task. Visibility derives from the
+ * live pathname and is passed as `open`. The sheet mounts closed and opens
+ * on the next commit: Base UI skips `data-starting-style` for a Dialog that
+ * is already open on its first render, so starting closed is what makes the
+ * entrance animation play too.
  */
 export function TaskDetailRoute({
   taskId,
@@ -43,10 +45,21 @@ export function TaskDetailRoute({
   const task = tasks.find((item) => item.id === taskId)
   const projectHref = `/app/proyectos/${projectId}`
   const isActive = pathname === `${projectHref}/tasks/${taskId}`
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     if (isActive && !task) router.replace(projectHref)
   }, [isActive, task, router, projectHref])
+
+  useEffect(() => {
+    // One frame closed lets Base UI see a false -> true transition and play
+    // the entrance animation; deferring also keeps state updates out of the
+    // effect body.
+    const frame = requestAnimationFrame(() => {
+      setOpen(isActive && Boolean(task))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [isActive, task])
 
   const closeDetail = useCallback(() => {
     router.push(projectHref)
@@ -58,11 +71,12 @@ export function TaskDetailRoute({
     [projectId, updateAssignmentStatus]
   )
 
-  if (!isActive || !task) return null
+  if (!task) return null
 
   return (
     <TaskDetailPanel
       key={taskId}
+      open={open}
       task={task}
       assignmentPagePromise={assignmentPagePromise}
       onClose={closeDetail}

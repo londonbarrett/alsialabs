@@ -22,11 +22,13 @@ function assignment(
     projectName: "Home",
     projectColor: "#3b82f6",
     projectOwnerName: "Owner",
+    userId: "user-1",
     userName: "Ana",
     userImage: null,
     comment: null,
     commentCount: 0,
     recurrence: null,
+    projected: false,
     ...overrides,
   }
 }
@@ -203,6 +205,31 @@ describe("buildCalendarEvents", () => {
     expect(utc?.meta?.assignees).toHaveLength(1)
     expect(toDateKey(bogota!.start)).toBe("2026-11-24")
     expect(toDateKey(utc!.start)).toBe("2026-11-25")
+  })
+
+  it("marks an event whose assignments are all projected as projected", () => {
+    const events = buildCalendarEvents(
+      [assignment({ projected: true })],
+      from,
+      to
+    )
+
+    expect(events[0]?.meta?.projected).toBe(true)
+  })
+
+  it("does not mark a group with a materialized assignment as projected", () => {
+    const events = buildCalendarEvents(
+      [
+        assignment({ assignmentId: "a1", userName: "Ana" }),
+        assignment({ assignmentId: "a2", userName: "Bob", projected: true }),
+      ],
+      from,
+      to
+    )
+
+    expect(events).toHaveLength(1)
+    expect(events[0]?.meta?.projected).toBe(false)
+    expect(events[0]?.meta?.assignees).toHaveLength(2)
   })
 
   it("derives all-day from startTime, never from the instant's hour", () => {

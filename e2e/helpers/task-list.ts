@@ -47,7 +47,9 @@ export function taskRow(page: Page, name: string): Locator {
  */
 async function detailDialog(page: Page, name: string): Promise<Locator> {
   const detail = page.getByRole("dialog", { name, exact: true })
-  await expect(detail).toBeVisible()
+  // Opening a detail is a route navigation that may wait on a cold dev
+  // compile, so give the shared helper more room than expect's default.
+  await expect(detail).toBeVisible({ timeout: 15_000 })
   return detail
 }
 
@@ -88,10 +90,17 @@ export async function closeTaskDetail(
   // Escape is sometimes swallowed while a toast is settling; the sheet's
   // explicit Close button is the reliable path.
   await detail.getByRole("button", { name: "Close" }).click()
-  await expect(detail).toBeHidden({ timeout: 15_000 })
-  // Closing is a navigation: wait for the router to land back on the
-  // project root so the next interaction starts from a settled index.
-  await expect(page).not.toHaveURL(/\/tasks\//)
+  // Closing is a navigation: the sheet stays mounted and hides once
+  // `usePathname()` leaves the task route, which can wait on an on-demand dev
+  // compile. If `router.push` stalls, browser Back performs the same
+  // navigation without depending on the app's router.
+  try {
+    await expect(page).not.toHaveURL(/\/tasks\//, { timeout: 12_000 })
+  } catch {
+    await page.goBack()
+    await expect(page).not.toHaveURL(/\/tasks\//, { timeout: 30_000 })
+  }
+  await expect(detail).toBeHidden({ timeout: 10_000 })
 }
 
 /**

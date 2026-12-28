@@ -1,1 +1,1 @@
-export { getCalendarAssignments } from "./actions"
+export { getCalendarAssignments, getCalendarTasks } from "./actions"

@@ -5,4 +5,5 @@ export type {
   CalendarLabels,
   CalendarProps,
   CalendarVisibleRange,
+  CalendarNavLinks,
 } from "./types"

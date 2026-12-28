@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "cn"
+import Link from "next/link"
 import { memo, useMemo } from "react"
 import type { CalendarEvent, CalendarLabels } from "../types"
 import {
@@ -23,7 +24,7 @@ type MonthViewProps = {
   weekStartsOn: number
   maxMonthEvents?: number
   labels: CalendarLabels
-  onDateClick?: (date: Date) => void
+  dayHref: (date: Date) => string
   onEventClick?: (event: CalendarEvent) => void
 }
 
@@ -34,7 +35,7 @@ export const MonthView = memo(function MonthView({
   weekStartsOn,
   maxMonthEvents = 3,
   labels,
-  onDateClick,
+  dayHref,
   onEventClick,
 }: MonthViewProps) {
   const year = anchor.getFullYear()
@@ -105,9 +106,9 @@ export const MonthView = memo(function MonthView({
                       : "bg-muted/30 text-muted-foreground"
                   )}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onDateClick?.(day)}
+                  <Link
+                    href={dayHref(day)}
+                    scroll={false}
                     className="flex size-6 shrink-0 items-center justify-center self-end rounded-full text-sm font-medium tabular-nums hover:bg-muted"
                   >
                     <span
@@ -119,7 +120,7 @@ export const MonthView = memo(function MonthView({
                     >
                       {day.getDate()}
                     </span>
-                  </button>
+                  </Link>
 
                   <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden">
                     {visible.map((event) => (
@@ -132,13 +133,13 @@ export const MonthView = memo(function MonthView({
                       />
                     ))}
                     {overflow > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => onDateClick?.(day)}
+                      <Link
+                        href={dayHref(day)}
+                        scroll={false}
                         className="rounded-sm px-1.5 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
                         {formatMoreEvents(labels.moreEvents, overflow)}
-                      </button>
+                      </Link>
                     )}
                   </div>
                 </div>

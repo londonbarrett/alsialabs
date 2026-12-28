@@ -10,6 +10,8 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { TaskDetailContent } from "./task-detail-content"
 
 type TaskDetailPanelProps = {
+  /** Controls the sheet so it plays its exit animation instead of unmounting. */
+  open: boolean
   task: TaskWithAssignmentsDTO
   assignmentPagePromise: Promise<TaskAssignmentHistoryDTO>
   onClose: () => void
@@ -27,6 +29,7 @@ type TaskDetailPanelProps = {
  * server renders and the mobile one takes over once the viewport is known.
  */
 export function TaskDetailPanel({
+  open,
   task,
   assignmentPagePromise,
   onClose,
@@ -36,9 +39,9 @@ export function TaskDetailPanel({
 
   return (
     <Sheet
-      open
-      onOpenChange={(open: boolean) => {
-        if (!open) onClose()
+      open={open}
+      onOpenChange={(next: boolean) => {
+        if (!next) onClose()
       }}
     >
       <SheetContent
