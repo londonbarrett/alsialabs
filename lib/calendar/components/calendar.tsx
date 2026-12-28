@@ -113,6 +113,7 @@ export const Calendar = memo(function Calendar({
           locale={locale}
           labels={resolvedLabels}
           hourHeight={hourHeight}
+          dayHref={dayHref}
           startHour={startHour}
           onDateClick={onDateClick}
           onEventClick={onEventClick}

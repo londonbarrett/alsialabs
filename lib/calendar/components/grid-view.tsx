@@ -20,6 +20,7 @@ type GridViewProps = {
   locale: string
   labels: CalendarLabels
   hourHeight: number
+  dayHref: (date: Date) => string
   startHour?: number
   onDateClick?: (date: Date) => void
   onEventClick?: (event: CalendarEvent) => void
@@ -31,6 +32,7 @@ export const GridView = memo(function GridView({
   locale,
   labels,
   hourHeight,
+  dayHref,
   startHour = 8,
   onDateClick,
   onEventClick,
@@ -75,11 +77,7 @@ export const GridView = memo(function GridView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
-      <GridHeader
-        days={days}
-        locale={locale}
-        onDateClick={onDateClick}
-      />
+      <GridHeader days={days} locale={locale} dayHref={dayHref} />
       {hasAllDay && (
         <div className="flex shrink-0 border-b">
           <div className="flex w-14 shrink-0 items-start justify-end border-r px-2 pt-2 text-[11px] text-muted-foreground">

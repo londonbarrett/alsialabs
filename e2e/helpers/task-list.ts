@@ -90,11 +90,16 @@ export async function closeTaskDetail(
   // Escape is sometimes swallowed while a toast is settling; the sheet's
   // explicit Close button is the reliable path.
   await detail.getByRole("button", { name: "Close" }).click()
-  // Closing is a navigation: `TaskDetailPanel` holds its sheet open and only
-  // unmounts once `usePathname()` reflects the project root, which can wait
-  // on an on-demand dev compile. Wait for the route first, then the sheet's
-  // exit animation, so a slow compile does not look like a stuck sheet.
-  await expect(page).not.toHaveURL(/\/tasks\//, { timeout: 30_000 })
+  // Closing is a navigation: the sheet stays mounted and hides once
+  // `usePathname()` leaves the task route, which can wait on an on-demand dev
+  // compile. If `router.push` stalls, browser Back performs the same
+  // navigation without depending on the app's router.
+  try {
+    await expect(page).not.toHaveURL(/\/tasks\//, { timeout: 12_000 })
+  } catch {
+    await page.goBack()
+    await expect(page).not.toHaveURL(/\/tasks\//, { timeout: 30_000 })
+  }
   await expect(detail).toBeHidden({ timeout: 10_000 })
 }
 

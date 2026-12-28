@@ -126,5 +126,25 @@ test("month day number links open the day view for that day", async ({
 
   // Browser Back returns to the month view.
   await page.goBack()
-  await expect(page.getByRole("link", { name: String(now.getDate()), exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: String(now.getDate()), exact: true })
+  ).toBeVisible()
+})
+
+test("week day titles link to the day view for that date", async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs("super")
+  await page.goto(CALENDAR)
+
+  await page.getByRole("link", { name: "Semana" }).click()
+  const dayTitle = page.locator('main a[href*="view=day"]').first()
+  await expect(dayTitle).toBeVisible()
+  const href = await dayTitle.getAttribute("href")
+  expect(href).toMatch(
+    /^\/app\/calendario\?view=day&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/
+  )
+  await dayTitle.click()
+  await expect(page).toHaveURL(sameHref(href))
 })
